@@ -6,12 +6,14 @@ namespace NaturalLifeWallpaper;
 
 internal sealed record CurrentWeather(
     DateTimeOffset ObservedAt, double Temperature, int Code, double Rain, double Showers, double Snowfall,
-    bool? IsDay, double? ApparentTemperature, double? Humidity, double? WindSpeed)
+    bool? IsDay, double? ApparentTemperature, double? Humidity, double? WindSpeed, double? SnowDepth)
 {
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
 
     public bool IsRainy => Rain > 0 || Showers > 0 || Code is >= 51 and <= 67 or >= 80 and <= 82;
     public bool IsSnowy => Snowfall > 0 || Code is >= 71 and <= 77 or 85 or 86;
+    public bool HasSnowOnGround => SnowDepth >= 0.01; // A API retorna a profundidade em metros.
+    public bool IsRainyOrCloudy => IsRainy || Code is 2 or 3 or >= 95;
 
     public string Condition => Code switch
     {
@@ -42,7 +44,7 @@ internal sealed record CurrentWeather(
             string latitudes = string.Join(",", batch.Select(item => item.Latitude!.Value.ToString(CultureInfo.InvariantCulture)));
             string longitudes = string.Join(",", batch.Select(item => item.Longitude!.Value.ToString(CultureInfo.InvariantCulture)));
             string url = $"https://api.open-meteo.com/v1/forecast?latitude={latitudes}&longitude={longitudes}"
-                + "&current=temperature_2m,weather_code,rain,showers,snowfall,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m"
+                + "&current=temperature_2m,weather_code,rain,showers,snowfall,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,snow_depth"
                 + "&timeformat=unixtime&wind_speed_unit=kmh";
 
             using var response = await client.GetAsync(url, cancellation).ConfigureAwait(false);
@@ -85,7 +87,7 @@ internal sealed record CurrentWeather(
             : null;
         result[item] = new(DateTimeOffset.FromUnixTimeSeconds((long)time), temperature, (int)code, rain, showers, snowfall,
             isDay, OptionalNumber(current, "apparent_temperature"), OptionalNumber(current, "relative_humidity_2m"),
-            OptionalNumber(current, "wind_speed_10m"));
+            OptionalNumber(current, "wind_speed_10m"), OptionalNumber(current, "snow_depth"));
     }
 
     private static double? OptionalNumber(JsonElement element, string name) =>

@@ -41,6 +41,9 @@ public sealed class CatalogItem
 
     [JsonPropertyName("timeZone")]
     public string? TimeZone { get; set; }
+
+    [JsonPropertyName("snowyRecording")]
+    public bool SnowyRecording { get; set; }
 }
 
 public static class Program
