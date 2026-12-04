@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
@@ -11,7 +12,10 @@
 
   <!-- Copia a libmpv (da pasta libs) para junto do .exe ao compilar -->
   <ItemGroup>
-    <None Include="libs\libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="libs\libmpv-2.dll" TargetPath="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="catalog.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\*.jpg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

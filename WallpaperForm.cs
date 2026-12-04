@@ -2,11 +2,17 @@ using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
+internal sealed record WallpaperInfo(
+    string Location, string? Time, string? Date, CurrentWeather? Weather, string? WeatherTime);
+
 internal sealed class WallpaperForm : Form
 {
     private MpvPlayer? _mpv;
     private string? _currentUrl;
     private bool _stabilize;
+    private VideoQuality _quality;
+    private WallpaperInfo? _overlayInfo;
+    private Size _overlayViewport;
 
     public WallpaperForm()
     {
@@ -19,18 +25,34 @@ internal sealed class WallpaperForm : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    public void Start(string url, bool stabilize)
+    public string? GetVideoResolution() => _mpv?.GetVideoResolution();
+
+    public void SetImageAdjustments(int brightness, int contrast, int saturation) =>
+        _mpv?.SetImageAdjustments(brightness, contrast, saturation);
+
+    public void SetLocationOverlay(WallpaperInfo? info)
     {
-        DesktopWindow.Attach(Handle, Bounds);
-        StartPlayer(url, stabilize);
+        Size viewport = ClientSize;
+        if (_mpv is null || (info == _overlayInfo && (info is null || viewport == _overlayViewport)))
+            return;
+
+        _overlayInfo = info;
+        _overlayViewport = viewport;
+        _mpv.SetLocationOverlay(info, viewport.Width, viewport.Height);
     }
 
-    public void Play(string url, bool stabilize)
+    public void Start(string url, bool stabilize, VideoQuality quality)
+    {
+        DesktopWindow.Attach(Handle, Bounds);
+        StartPlayer(url, stabilize, quality);
+    }
+
+    public void Play(string url, bool stabilize, VideoQuality quality)
     {
         if (_mpv is null)
             throw new InvalidOperationException("O wallpaper ainda não foi inicializado.");
 
-        if (_stabilize == stabilize)
+        if (_stabilize == stabilize && _quality == quality)
         {
             _mpv.Load(url);
             _currentUrl = url;
@@ -40,18 +62,19 @@ internal sealed class WallpaperForm : Form
         string previousUrl = _currentUrl
             ?? throw new InvalidOperationException("Não foi possível localizar o vídeo atual.");
         bool previousStabilize = _stabilize;
+        VideoQuality previousQuality = _quality;
 
         _mpv.Dispose();
         _mpv = null;
         try
         {
-            StartPlayer(url, stabilize);
+            StartPlayer(url, stabilize, quality);
         }
         catch (Exception switchError)
         {
             try
             {
-                StartPlayer(previousUrl, previousStabilize);
+                StartPlayer(previousUrl, previousStabilize, previousQuality);
             }
             catch (Exception restoreError)
             {
@@ -65,9 +88,9 @@ internal sealed class WallpaperForm : Form
         }
     }
 
-    private void StartPlayer(string url, bool stabilize)
+    private void StartPlayer(string url, bool stabilize, VideoQuality quality)
     {
-        var player = new MpvPlayer(Handle, stabilize);
+        var player = new MpvPlayer(Handle, stabilize, quality, Bounds.Height);
         try
         {
             player.Load(url);
@@ -79,8 +102,10 @@ internal sealed class WallpaperForm : Form
         }
 
         _mpv = player;
+        _overlayInfo = null;
         _currentUrl = url;
         _stabilize = stabilize;
+        _quality = quality;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
