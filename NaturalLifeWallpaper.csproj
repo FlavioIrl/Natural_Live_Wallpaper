@@ -7,7 +7,9 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
+    <ApplicationIcon>Assets\montanha.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Copia a libmpv (da pasta libs) para junto do .exe ao compilar -->

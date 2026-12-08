@@ -15,6 +15,19 @@ internal sealed record CurrentWeather(
     public bool HasSnowOnGround => SnowDepth >= 0.01; // A API retorna a profundidade em metros.
     public bool IsRainyOrCloudy => IsRainy || Code is 2 or 3 or >= 95;
 
+    public string Symbol => this switch
+    {
+        { Code: >= 95 } => "ϟ",
+        { IsSnowy: true } => "❄",
+        { IsRainy: true } => "☂",
+        { Code: 0, IsDay: false } => "☾",
+        { Code: 0 } => "☀",
+        { Code: 1 or 2 } => "⛅",
+        { Code: 3 } => "☁",
+        { Code: 45 or 48 } => "≋",
+        _ => "·"
+    };
+
     public string Condition => Code switch
     {
         >= 95 => "Trovoadas",

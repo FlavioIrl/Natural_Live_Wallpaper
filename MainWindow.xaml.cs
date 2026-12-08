@@ -7,19 +7,26 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Forms = System.Windows.Forms;
 
 namespace NaturalLifeWallpaper;
 
 public partial class MainWindow : Window
 {
-    private const int CatalogPageSize = 6;
+    private LiveTile? _expandedTile;
+    private int _catalogPageSize = 6;
+    private readonly Forms.ContextMenuStrip _trayMenu;
+    private readonly Forms.NotifyIcon _trayIcon;
+    private WindowState _restoreState = WindowState.Normal;
+    private bool _exitRequested;
     private readonly List<CatalogItem> _items = [];
     private CategoryTile[] _galleryEntries = [];
     private CategoryTile[] _categoryTiles = [];
     private CatalogItem[] _filteredItems = [];
     private int _catalogPage;
-    private WallpaperForm? _wallpaper;
+    private WallpaperSession? _wallpaper;
     private CatalogItem? _wallpaperItem;
+    private bool _wallpaperReady;
     private readonly HashSet<string> _favorites = new(StringComparer.Ordinal);
     private readonly string _favoritesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -32,12 +39,11 @@ public partial class MainWindow : Window
     private DateTimeOffset _nextWeatherRefresh;
     private bool _weatherLoading;
     private bool _weatherAttempted;
-    private enum WeatherPlaylist { Snow, RainOrClouds, Rain }
+    private enum WeatherPlaylist { Snow, RainOrClouds }
     private WeatherPlaylist? _browsedPlaylist;
     private WeatherPlaylist? _activePlaylist;
     private readonly Dictionary<CatalogItem, DateTimeOffset> _playlistRetryAfter = [];
     private DateTimeOffset _nextPlaylistChange;
-    private DateTimeOffset? _playlistLoadDeadline;
 
     private sealed record CategoryTile(string Name, WeatherPlaylist? Playlist = null)
     {
@@ -48,10 +54,32 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Deactivated += (_, _) => _expandedTile?.Collapse();
         LoadFavorites();
         LoadCatalog();
         _clock.Tick += Clock_Tick;
-        Loaded += (_, _) => _clock.Start();
+        Loaded += RestoreSession;
+
+        _trayMenu = new Forms.ContextMenuStrip();
+        _trayMenu.Items.Add("Abrir", null, (_, _) => RestoreFromTray());
+        _trayMenu.Items.Add("Sair", null, (_, _) =>
+        {
+            _exitRequested = true;
+            Close();
+        });
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Icon = System.Drawing.SystemIcons.Application,
+            Text = "Natural Life Wallpaper",
+            ContextMenuStrip = _trayMenu,
+            Visible = true
+        };
+        _trayIcon.MouseDoubleClick += (_, args) =>
+        {
+            if (args.Button == Forms.MouseButtons.Left)
+                RestoreFromTray();
+        };
     }
 
     private void LoadCatalog()
@@ -79,13 +107,21 @@ public partial class MainWindow : Window
             CategoryTile[] playlists = _items.Count == 0 ? [] :
             [
                 new(PlaylistName(WeatherPlaylist.Snow), WeatherPlaylist.Snow),
-                new(PlaylistName(WeatherPlaylist.Rain), WeatherPlaylist.Rain),
                 new(PlaylistName(WeatherPlaylist.RainOrClouds), WeatherPlaylist.RainOrClouds)
             ];
             _galleryEntries = playlists.Concat(_categoryTiles).ToArray();
-            var scenery = _items.FirstOrDefault(item => item.Id == "canmore-ha-ling")?.CoverSource;
+            var scenery = LoadCover("Assets/aurora-catalogo.jpg");
             if (scenery is not null)
-                CatalogScenery.Background = new ImageBrush(scenery) { Stretch = Stretch.UniformToFill };
+                CatalogScenery.Background = new ImageBrush(scenery)
+                {
+                    Viewbox = new Rect(0, .32, 1, .50),
+                    ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
+                    Stretch = Stretch.UniformToFill
+                };
+
+            var forest = LoadCover("Assets/floresta-neblina.jpg");
+            if (forest is not null)
+                SidebarScenery.Background = new ImageBrush(forest) { Stretch = Stretch.UniformToFill, Opacity = .72 };
             RefreshGallery();
             EmptyCategoryGallery.Visibility = _categoryTiles.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             RefreshCatalog();
@@ -150,7 +186,7 @@ public partial class MainWindow : Window
                 CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).ToArray();
 
         int previousIndex = previous is null ? -1 : Array.IndexOf(_filteredItems, previous);
-        _catalogPage = previousIndex < 0 ? 0 : previousIndex / CatalogPageSize;
+        _catalogPage = previousIndex < 0 ? 0 : previousIndex / _catalogPageSize;
         ShowCatalogPage(previous);
         EmptyCatalog.Visibility = !favoritesOnly && _filteredItems.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyCatalog.Text = _browsedPlaylist is not null && !favoritesOnly
@@ -165,7 +201,7 @@ public partial class MainWindow : Window
     }
 
     private CurrentWeather? WeatherFor(CatalogItem item) =>
-        _weather.TryGetValue(item, out var reading) && DateTimeOffset.UtcNow - reading.ObservedAt <= TimeSpan.FromMinutes(30)
+        _weather.TryGetValue(item, out var reading) && DateTimeOffset.UtcNow - reading.ObservedAt <= TimeSpan.FromMinutes(45)
             ? reading
             : null;
 
@@ -181,14 +217,13 @@ public partial class MainWindow : Window
 
     private bool MatchesPlaylist(CatalogItem item, WeatherPlaylist playlist) => playlist switch
     {
-        WeatherPlaylist.Snow => IsSnowyLandscape(item),
-        WeatherPlaylist.Rain => WeatherFor(item)?.IsRainy == true,
-        WeatherPlaylist.RainOrClouds => WeatherFor(item)?.IsRainyOrCloudy == true,
+        WeatherPlaylist.Snow => item.SnowDestination || IsSnowyLandscape(item),
+        WeatherPlaylist.RainOrClouds => !item.SnowDestination && !IsSnowyLandscape(item) && WeatherFor(item)?.IsRainyOrCloudy == true,
         _ => false
     };
 
     private static string PlaylistName(WeatherPlaylist playlist) =>
-        playlist switch { WeatherPlaylist.Snow => "Paisagens com neve", WeatherPlaylist.Rain => "Chovendo agora", _ => "Chuva ou céu nublado" };
+        playlist == WeatherPlaylist.Snow ? "Nevando" : "Céu nublado ou chuva";
 
     private bool IsSnowyLandscape(CatalogItem item) => item.SnowyRecording
         || WeatherFor(item) is { HasSnowOnGround: true } or { IsSnowy: true };
@@ -197,14 +232,32 @@ public partial class MainWindow : Window
         ? WeatherFor(item)?.IsDay is not null
         : WeatherFor(item) is not null;
 
+    private static readonly TimeSpan ClockRefreshInterval = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan WeatherRefreshInterval = TimeSpan.FromMinutes(20);
+    private DateTimeOffset _nextClockRefresh;
+
     private async void Clock_Tick(object? sender, EventArgs e)
     {
-        UpdateLocationInfo();
-        if (LivePopover.IsOpen && LivePopover.DataContext is CatalogItem openItem)
-            UpdatePopoverWeather(openItem);
+        var now = DateTimeOffset.UtcNow;
+        if (now >= _nextClockRefresh)
+        {
+            _nextClockRefresh = now + ClockRefreshInterval;
+            UpdateLocationInfo();
+            if (_expandedTile is { DataContext: CatalogItem openItem } tile)
+                UpdateTileWeather(tile, openItem);
+        }
         string? videoResolution = _wallpaper?.GetVideoResolution();
+        if (_wallpaperItem is { } playing && _wallpaper is { } session && !playing.CanRetry)
+        {
+            if (session.IsSuspended) playing.SetAvailability("Pausada para economizar recursos");
+            else if (videoResolution is not null) playing.SetAvailability("Em reprodução");
+            else playing.SetAvailability("Conectando…");
+        }
+        if (_activePlaylist is null)
+            UpdateManualWallpaper(videoResolution);
         VideoResolutionText.Text = videoResolution ?? "";
-        UpdatePlaylist(videoResolution);
+        UpdatePlaybackAppearance();
+        UpdatePlaylist();
         if (_items.Count == 0 || _weatherLoading || DateTimeOffset.UtcNow < _nextWeatherRefresh)
             return;
 
@@ -215,7 +268,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or IOException)
         {
-            // A última observação continua válida até completar 30 minutos.
+            // A última observação continua válida até completar 45 minutos.
         }
         finally
         {
@@ -227,12 +280,12 @@ public partial class MainWindow : Window
 
         _weatherAttempted = true;
         RefreshGallery();
-        _nextWeatherRefresh = DateTimeOffset.UtcNow.AddMinutes(5);
+        _nextWeatherRefresh = DateTimeOffset.UtcNow + WeatherRefreshInterval;
         if (CatalogFilters.IsVisible && (_browsedPlaylist is not null || WeatherCombo.SelectedIndex > 0))
             RefreshCatalog();
         else
             UpdateLocationInfo();
-        UpdatePlaylist(_wallpaper?.GetVideoResolution());
+        UpdatePlaylist();
     }
 
     private void WallpaperInfo_Changed(object sender, RoutedEventArgs e)
@@ -293,13 +346,27 @@ public partial class MainWindow : Window
 
     private void ShowCatalogPage(CatalogItem? preferred = null)
     {
-        CatalogItem[] page = _filteredItems.Skip(_catalogPage * CatalogPageSize).Take(CatalogPageSize).ToArray();
+        CatalogItem[] page = _filteredItems.Skip(_catalogPage * _catalogPageSize).Take(_catalogPageSize).ToArray();
         CatalogList.ItemsSource = page;
         CatalogList.SelectedItem = page.Contains(preferred) ? preferred : page.FirstOrDefault();
-        CatalogPaging.Visibility = _filteredItems.Length > CatalogPageSize ? Visibility.Visible : Visibility.Collapsed;
+        CatalogPaging.Visibility = _filteredItems.Length > _catalogPageSize ? Visibility.Visible : Visibility.Collapsed;
         PreviousPageButton.IsEnabled = _catalogPage > 0;
-        NextPageButton.IsEnabled = (_catalogPage + 1) * CatalogPageSize < _filteredItems.Length;
+        NextPageButton.IsEnabled = (_catalogPage + 1) * _catalogPageSize < _filteredItems.Length;
         UpdateSelection();
+    }
+
+    private void CatalogList_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Cada card ocupa 188 DIPs mais as duas margens de 5 DIPs.
+        int capacity = Math.Max(1, (int)(e.NewSize.Width / 198));
+        if (!e.WidthChanged || capacity == _catalogPageSize || e.NewSize.Width <= 0)
+            return;
+
+        var selected = CatalogList.SelectedItem as CatalogItem;
+        int index = Array.IndexOf(_filteredItems, selected);
+        _catalogPageSize = capacity;
+        _catalogPage = Math.Max(0, index) / capacity;
+        ShowCatalogPage(selected);
     }
 
     private void PreviousPage_Click(object sender, RoutedEventArgs e)
@@ -325,20 +392,8 @@ public partial class MainWindow : Window
         if (sender is not ScrollViewer viewer || e.OriginalSource != viewer || GalleryEdge is null)
             return;
 
-        if (e.VerticalChange != 0 && LivePopover.IsOpen)
-            LivePopover.IsOpen = false;
+        if (e.VerticalChange != 0) _expandedTile?.Collapse();
         GalleryEdge.Opacity = Math.Clamp(viewer.VerticalOffset / 24, 0, 1);
-        // Só reduza a altura quando ainda houver conteúdo para rolar após a mudança.
-        if (viewer.VerticalOffset >= 16 && viewer.ScrollableHeight > 80)
-        {
-            GalleryTitle.FontSize = 25;
-            GalleryIntro.Visibility = Visibility.Collapsed;
-        }
-        else if (viewer.VerticalOffset <= 1)
-        {
-            GalleryTitle.FontSize = 36;
-            GalleryIntro.Visibility = Visibility.Visible;
-        }
     }
 
     private void RefreshGallery()
@@ -363,7 +418,7 @@ public partial class MainWindow : Window
             })
             .Where(row => row.Lives.Length > 0 || Contains(row.Section.Name))
             .ToArray();
-        LivePopover.IsOpen = false;
+        _expandedTile?.Collapse();
         CategoryTiles.ItemsSource = visible;
         GalleryCount.Text = query.Length > 0 ? "Resultados da busca" : GalleryPlaylists.IsChecked == true
             ? "Playlists de clima" : GalleryCategories.IsChecked == true ? "Categorias" : $"{_items.Count} transmissões no catálogo";
@@ -379,7 +434,8 @@ public partial class MainWindow : Window
     {
         var item = CatalogList.SelectedItem as CatalogItem;
         bool emptyHome = item is null && HomeNav.IsChecked == true;
-        DetailsPanel.Visibility = item is null ? Visibility.Hidden : Visibility.Visible;
+        DetailsColumn.Width = new GridLength(item is null ? 0 : 285);
+        DetailsPanel.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
         LiveBadge.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
         OpenCatalogButton.Visibility = emptyHome ? Visibility.Visible : Visibility.Collapsed;
         PreviewLocation.Text = item?.Name ?? (emptyHome ? "Nenhuma live favoritada" : "Nenhuma live selecionada");
@@ -391,9 +447,10 @@ public partial class MainWindow : Window
         var cover = item?.CoverSource is { } source
             ? new System.Windows.Media.ImageBrush(source) { Stretch = System.Windows.Media.Stretch.UniformToFill }
             : null;
-        HeroPhoto.Background = cover;
+        HeroPhoto.Background = cover ?? CatalogScenery.Background;
+        UpdatePlaybackAppearance();
         DetailPhoto.Background = cover;
-        FavoriteButton.Content = item is not null && _favorites.Contains(item.Id) ? "★  Favoritado" : "☆  Favoritar";
+        FavoriteButton.Content = FavoriteLabel(item);
         UpdateLocationInfo();
     }
 
@@ -417,6 +474,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            item.SetAvailability(ex.Message, true);
             StatusText.Text = "Não foi possível iniciar o wallpaper";
             System.Windows.MessageBox.Show(this, ex.Message, "Erro no wallpaper",
                 MessageBoxButton.OK, MessageBoxImage.Error);
@@ -432,31 +490,45 @@ public partial class MainWindow : Window
             _ => VideoQuality.Automatic
         };
 
-        if (_wallpaper is null)
-        {
-            var wallpaper = new WallpaperForm();
-            wallpaper.Show();
-            try
-            {
-                wallpaper.Start(item.Url, StabilizeCheckBox.IsChecked == true, quality);
-                _wallpaper = wallpaper;
-            }
-            catch
-            {
-                wallpaper.Close();
-                throw;
-            }
-        }
-        else
-        {
-            _wallpaper.Play(item.Url, StabilizeCheckBox.IsChecked == true, quality);
-        }
+        var replacement = WallpaperSession.Start(item, StabilizeCheckBox.IsChecked == true, quality,
+            (PlaybackPauseMode)PauseModeCombo.SelectedIndex);
+        _wallpaper?.Dispose();
+        if (_wallpaperItem is { } previous && !previous.CanRetry)
+            previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
+
+        _wallpaper = replacement;
+        _requestedLiveId = item.Id;
+        item.SetAvailability("Aguardando reprodução");
+        _wallpaperReady = false;
 
         UpdatePlaybackControls();
         _wallpaperItem = item;
+        SaveSession();
         ApplyImageAdjustments();
-        StatusText.Text = $"{item.Name} aplicada";
+        StatusText.Text = $"Conectando a {item.Name}…";
         UpdateLocationInfo();
+    }
+
+    private void UpdateManualWallpaper(string? videoResolution)
+    {
+        if (_wallpaper is null || _wallpaper.IsSuspended || _wallpaperItem is not { } item)
+            return;
+
+        string? failure = _wallpaper.GetPlaybackFailure();
+        if (failure is not null || _wallpaper.HasTimedOut)
+        {
+            item.SetAvailability(failure ?? "A transmissão demorou a responder.", true);
+            CloseWallpaper();
+            UpdatePlaybackControls();
+            StatusText.Text = failure ?? "A transmissão demorou a responder.";
+            return;
+        }
+
+        if (videoResolution is not null && !_wallpaperReady)
+        {
+            _wallpaperReady = true;
+            StatusText.Text = $"{item.Name} aplicada";
+        }
     }
 
     private void StopButton_Click(object sender, RoutedEventArgs e) => StopWallpaper();
@@ -465,14 +537,18 @@ public partial class MainWindow : Window
     {
         StopPlaylist();
         CloseWallpaper();
+        _requestedLiveId = null;
         UpdatePlaybackControls();
+        SaveSession();
         StatusText.Text = "Wallpaper parado";
     }
 
     private void CloseWallpaper()
     {
-        _wallpaper?.Close();
+        _wallpaper?.Dispose();
         _wallpaper = null;
+        if (_wallpaperItem is { } previous && !previous.CanRetry)
+            previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
         _wallpaperItem = null;
         VideoResolutionText.Text = "";
     }
@@ -480,14 +556,24 @@ public partial class MainWindow : Window
     private void StopPlaylist()
     {
         _activePlaylist = null;
-        _playlistLoadDeadline = null;
         _playlistRetryAfter.Clear();
         UpdatePlaybackControls();
     }
 
+    private void UpdatePlaybackAppearance()
+    {
+        bool applied = _wallpaperItem is not null && _wallpaper is not null;
+        bool visible = applied && _wallpaper!.IsSuspended == false && VideoResolutionText.Text.Length > 0;
+        PlaybackLight.Fill = (System.Windows.Media.Brush)FindResource(visible ? "Accent" : "Muted");
+        PlayingName.Text = _wallpaperItem?.Name ?? "";
+        ApplyLabel.Text = applied && ReferenceEquals(CatalogList.SelectedItem, _wallpaperItem)
+            ? (_wallpaper!.IsSuspended || visible ? "Wallpaper aplicado" : "Conectando…") : CatalogList.SelectedItem is CatalogItem { CanRetry: true } ? "Tentar novamente" : "Aplicar wallpaper";
+    }
+
     private void UpdatePlaybackControls()
     {
-        bool active = _activePlaylist is not null || _wallpaper is not null;
+        bool active = _activePlaylist is not null || _wallpaper is not null || _requestedLiveId is not null;
+        UpdatePlaybackAppearance();
         StopButton.IsEnabled = active;
         StopButton.Content = _activePlaylist is not null ? "Parar playlist" : "Parar wallpaper";
         StopButton.Visibility = active || CategoryGallery.Visibility != Visibility.Visible
@@ -496,29 +582,34 @@ public partial class MainWindow : Window
 
     private void StartPlaylist_Click(object sender, RoutedEventArgs e)
     {
-        if (_browsedPlaylist is not { } playlist)
+        if ((((sender as FrameworkElement)?.DataContext as CategoryTile)?.Playlist ?? _browsedPlaylist) is not { } playlist)
             return;
 
         _activePlaylist = playlist;
+        _requestedLiveId = null;
+        SaveSession();
         _nextPlaylistChange = DateTimeOffset.MinValue;
-        _playlistLoadDeadline = null;
         _playlistRetryAfter.Clear();
         UpdatePlaybackControls();
-        UpdatePlaylist(_wallpaper?.GetVideoResolution());
+        UpdatePlaylist();
     }
 
-    private void UpdatePlaylist(string? videoResolution)
+    private void UpdatePlaylist()
     {
-        if (_activePlaylist is not { } playlist)
+        if (_activePlaylist is not { } playlist || _wallpaper?.IsSuspended == true)
             return;
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var current = _wallpaperItem;
         bool stillMatches = current is not null && MatchesPlaylist(current, playlist);
-        bool failed = _playlistLoadDeadline is { } deadline && now >= deadline && videoResolution is null;
+        string? failure = _wallpaper?.GetPlaybackFailure();
+        bool failed = failure is not null || _wallpaper?.HasTimedOut == true;
+        if (failed) current?.SetAvailability(failure ?? "A transmissão demorou a responder.", true);
+        if (_wallpaper?.GetVideoResolution() is not null) _wallpaperReady = true;
         if (failed && current is not null)
             _playlistRetryAfter[current] = now.AddMinutes(2);
 
+        if (!failed && current is not null && !_weatherAttempted && now < _nextPlaylistChange) return;
         if (stillMatches && !failed && now < _nextPlaylistChange)
             return;
 
@@ -531,13 +622,13 @@ public partial class MainWindow : Window
             if (stillMatches && !failed)
             {
                 _nextPlaylistChange = now.AddMinutes(15);
-                _playlistLoadDeadline ??= now.AddSeconds(30);
                 StatusText.Text = $"{PlaylistName(playlist)} · {current!.Name}";
                 return;
             }
 
             CloseWallpaper();
-            _playlistLoadDeadline = null;
+            _requestedLiveId = null;
+            SaveSession();
             StatusText.Text = $"{PlaylistName(playlist)} · aguardando câmeras disponíveis";
             return;
         }
@@ -546,11 +637,11 @@ public partial class MainWindow : Window
         {
             PlayWallpaper(next);
             _nextPlaylistChange = now.AddMinutes(15);
-            _playlistLoadDeadline = now.AddSeconds(30);
             StatusText.Text = $"{PlaylistName(playlist)} · {next.Name}";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            next.SetAvailability(ex.Message, true);
             _playlistRetryAfter[next] = now.AddMinutes(2);
             StatusText.Text = $"{PlaylistName(playlist)} · procurando outra câmera";
         }
@@ -565,6 +656,7 @@ public partial class MainWindow : Window
 
     private void ImageAdjustment_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        SaveSession();
         if (_wallpaper is null)
             return;
 
@@ -581,9 +673,12 @@ public partial class MainWindow : Window
     private void ApplyImageAdjustments() =>
         _wallpaper?.SetImageAdjustments((int)BrightnessSlider.Value, (int)ContrastSlider.Value, (int)SaturationSlider.Value);
 
-    private void FavoriteButton_Click(object sender, RoutedEventArgs e)
+    private string FavoriteLabel(CatalogItem? item) =>
+        item is not null && _favorites.Contains(item.Id) ? "★  Favoritado" : "☆  Favoritar";
+
+    private void FavoriteButton_Click(object? sender, EventArgs e)
     {
-        if (CatalogList.SelectedItem is not CatalogItem item)
+        if ((sender is LiveTile tile ? tile.DataContext : CatalogList.SelectedItem) is not CatalogItem item)
             return;
 
         try
@@ -610,7 +705,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (HomeNav.IsChecked == true)
+        if (sender is LiveTile galleryTile)
+            galleryTile.Favorite.Content = FavoriteLabel(item);
+        else if (HomeNav.IsChecked == true)
             RefreshCatalog();
         else
             UpdateSelection();
@@ -655,10 +752,68 @@ public partial class MainWindow : Window
         UpdatePlaybackControls();
     }
 
-    private void GalleryRow_MouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    private void Window_MouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
-        GalleryScroll.ScrollToVerticalOffset(GalleryScroll.VerticalOffset - e.Delta);
+        if (!CategoryGallery.IsVisible) return;
+
+        LiveTile? tile = null;
+        ScrollViewer? row = null;
+        var source = e.OriginalSource as DependencyObject;
+        while (source is not null)
+        {
+            if (source == TileOverlay && _expandedTile is { } expanded)
+            {
+                source = expanded;
+                continue;
+            }
+            if (source is LiveTile hit) tile = hit;
+            if (tile is not null && source is ScrollViewer viewer)
+            {
+                row = viewer;
+                break;
+            }
+            source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+        }
+
         e.Handled = true;
+        _expandedTile?.Collapse();
+        if (row is { ScrollableWidth: > 1, Content: ItemsControl { Items.Count: > 2 } })
+            ScrollGalleryRow(row, e);
+        else
+            GalleryScroll.ScrollToVerticalOffset(GalleryScroll.VerticalOffset - e.Delta * .5);
+    }
+
+    private static void ScrollGalleryRow(ScrollViewer row, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        double step = e.Delta * .5;
+        double target = Math.Clamp(row.HorizontalOffset - step, 0, row.ScrollableWidth);
+        if (Math.Abs(target - row.HorizontalOffset) > .1)
+        {
+            ClearRowGlow(row);
+            row.ScrollToHorizontalOffset(target);
+        }
+        else
+        {
+            if (row.ScrollableWidth > 1 && row.Parent is Grid container)
+            {
+                var side = e.Delta > 0 ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Right;
+                var edge = container.Children.OfType<System.Windows.Shapes.Rectangle>()
+                    .First(rectangle => rectangle.HorizontalAlignment == side);
+                edge.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+                    .56, 0, TimeSpan.FromMilliseconds(480)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+            }
+
+        }
+    }
+
+    private void GalleryRow_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
+        ClearRowGlow((ScrollViewer)sender);
+
+    private static void ClearRowGlow(ScrollViewer row)
+    {
+        if (row.Parent is Grid container)
+            foreach (var edge in container.Children.OfType<System.Windows.Shapes.Rectangle>())
+                edge.BeginAnimation(OpacityProperty, null);
     }
 
     private void PreviousLives_Click(object sender, RoutedEventArgs e) => MoveLives(sender, -1);
@@ -682,49 +837,38 @@ public partial class MainWindow : Window
         arrows.Children[1].IsEnabled = row.HorizontalOffset < row.ScrollableWidth - 1;
     }
 
-    private void GalleryLive_Click(object sender, RoutedEventArgs e)
+    private void LiveTile_Expanded(object? sender, EventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button { DataContext: CatalogItem item } anchor)
-            return;
-        LivePopover.PlacementTarget = anchor;
-        LivePopover.DataContext = item;
-        UpdatePopoverWeather(item);
-        LivePopover.IsOpen = true;
-        CloseLiveDetails.Focus();
+        if (sender is not LiveTile { DataContext: CatalogItem item } tile) return;
+        _expandedTile?.Collapse();
+        _expandedTile = tile;
+        tile.Favorite.Content = FavoriteLabel(item);
+        UpdateTileWeather(tile, item);
+        tile.ShowOverlay(TileOverlay);
     }
 
-    private void UpdatePopoverWeather(CatalogItem item)
+    private void LiveTile_Collapsed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _expandedTile)) _expandedTile = null;
+    }
+
+    private void ApplyTile_Click(object? sender, EventArgs e)
+    {
+        if (sender is LiveTile { DataContext: CatalogItem item }) ApplySelectedWallpaper(item);
+    }
+
+    private void UpdateTileWeather(LiveTile tile, CatalogItem item)
     {
         string? localTime = LocalTimeFor(item);
-        string weather = WeatherFor(item)?.Label ?? (_weatherAttempted ? "Clima indisponível" : "Buscando o clima…");
-        PopoverWeather.Text = localTime is null ? weather : $"{localTime}\n{weather}";
+        var reading = WeatherFor(item);
+        tile.WeatherSymbol.Text = reading?.Symbol ?? "◷";
+        tile.Temperature.Visibility = reading is null ? Visibility.Collapsed : Visibility.Visible;
+        tile.Temperature.Text = reading is null ? "" : CurrentWeather.FormatTemperature(reading.Temperature);
+        tile.Condition.Text = reading?.Condition ?? (_weatherAttempted ? "Clima indisponível" : "Buscando o clima…");
+        tile.LocalTime.Visibility = localTime is null ? Visibility.Collapsed : Visibility.Visible;
+        tile.LocalTime.Text = localTime is null ? "" : $"Hora local · {localTime}";
     }
 
-    private void CloseLiveDetails_Click(object sender, RoutedEventArgs e) => LivePopover.IsOpen = false;
-
-    private void LivePopover_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == System.Windows.Input.Key.Escape)
-        {
-            LivePopover.IsOpen = false;
-            e.Handled = true;
-        }
-    }
-
-    private void LivePopover_Closed(object sender, EventArgs e)
-    {
-        LivePopover.DataContext = null;
-        LivePopover.PlacementTarget = null;
-    }
-
-    private void ApplyPopover_Click(object sender, RoutedEventArgs e)
-    {
-        if (LivePopover.DataContext is CatalogItem item)
-        {
-            LivePopover.IsOpen = false;
-            ApplySelectedWallpaper(item);
-        }
-    }
     private void CategoryTile_Click(object sender, RoutedEventArgs e)
     {
         var tile = (sender as System.Windows.Controls.Button)?.DataContext as CategoryTile;
@@ -794,14 +938,48 @@ public partial class MainWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void RestoreFromTray()
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = _restoreState;
+
+        Show();
+        Activate();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (WindowState == WindowState.Minimized)
+            HideToTray();
+        else
+            _restoreState = WindowState;
+    }
+
+    private void HideToTray()
+    {
+        _expandedTile?.Collapse();
+        Hide();
+    }
+
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        StopWallpaper();
         base.OnClosing(e);
+        if (_exitRequested)
+            return;
+
+        e.Cancel = true;
+        HideToTray();
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        SaveSession();
+        _sessionLoaded = false;
+        _trayIcon.Visible = false;
+        _trayIcon.Dispose();
+        _trayMenu.Dispose();
+        StopWallpaper();
         _clock.Stop();
         _weatherLifetime.Cancel();
         _weatherClient.Dispose();

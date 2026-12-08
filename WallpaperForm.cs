@@ -1,3 +1,4 @@
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
@@ -7,114 +8,165 @@ internal sealed record WallpaperInfo(
 
 internal sealed class WallpaperForm : Form
 {
-    private MpvPlayer? _mpv;
-    private string? _currentUrl;
-    private bool _stabilize;
-    private VideoQuality _quality;
-    private WallpaperInfo? _overlayInfo;
-    private Size _overlayViewport;
+    private IntPtr _desktopHost;
+    private WallpaperInfo? _overlay;
+    private Bitmap? _panel;
+    private int _panelDpi;
+    private ImageAttributes? _adjustments;
+    private bool _isCovered;
+    private readonly Bitmap? _cover;
+    private readonly string _location;
+    private bool _paused;
 
-    public WallpaperForm()
+    public Screen Monitor { get; }
+    public IntPtr DesktopHost => _desktopHost;
+    public bool IsCovered
     {
+        get => _isCovered;
+        set
+        {
+            if (_isCovered == value)
+                return;
+
+            _isCovered = value;
+            if (!value)
+                Invalidate();
+        }
+    }
+    public Bitmap? Frame { private get; set; }
+
+    public WallpaperForm(Screen monitor, string location, Bitmap? cover)
+    {
+        _location = location;
+        _cover = cover;
+        Monitor = monitor;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        Bounds = Screen.PrimaryScreen?.Bounds ?? SystemInformation.VirtualScreen;
+        Bounds = monitor.Bounds;
         BackColor = Color.Black;
+        DoubleBuffered = true;
     }
 
     protected override bool ShowWithoutActivation => true;
 
-    public string? GetVideoResolution() => _mpv?.GetVideoResolution();
-
-    public void SetImageAdjustments(int brightness, int contrast, int saturation) =>
-        _mpv?.SetImageAdjustments(brightness, contrast, saturation);
+    public void SetImageAdjustments(int brightness, int contrast, int saturation)
+    {
+        // Preserve the default contrast and saturation boost from the native player.
+        float gain = 1 + contrast / 100f;
+        float chroma = 1 + saturation / 100f;
+        float offset = brightness / 100f + (1 - gain) / 2;
+        float red = 0.2126f * (1 - chroma) * gain;
+        float green = 0.7152f * (1 - chroma) * gain;
+        float blue = 0.0722f * (1 - chroma) * gain;
+        float diagonal = chroma * gain;
+        _adjustments ??= new ImageAttributes();
+        _adjustments.SetColorMatrix(new ColorMatrix([
+            [red + diagonal, red, red, 0, 0],
+            [green, green + diagonal, green, 0, 0],
+            [blue, blue, blue + diagonal, 0, 0],
+            [0, 0, 0, 1, 0],
+            [offset, offset, offset, 0, 1]
+        ]));
+        Invalidate();
+    }
 
     public void SetLocationOverlay(WallpaperInfo? info)
     {
-        Size viewport = ClientSize;
-        if (_mpv is null || (info == _overlayInfo && (info is null || viewport == _overlayViewport)))
+        if (_overlay == info)
             return;
 
-        _overlayInfo = info;
-        _overlayViewport = viewport;
-        _mpv.SetLocationOverlay(info, viewport.Width, viewport.Height);
+        _overlay = info;
+        _panel?.Dispose();
+        _panel = null;
+        Invalidate();
     }
 
-    public void Start(string url, bool stabilize, VideoQuality quality)
+    public void SetPaused(bool paused)
     {
-        DesktopWindow.Attach(Handle, Bounds);
-        StartPlayer(url, stabilize, quality);
+        if (_paused == paused) return;
+        _paused = paused;
+        Invalidate();
     }
 
-    public void Play(string url, bool stabilize, VideoQuality quality)
+    public void ShowWallpaper()
     {
-        if (_mpv is null)
-            throw new InvalidOperationException("O wallpaper ainda não foi inicializado.");
+        _desktopHost = DesktopWindow.Attach(Handle, Monitor.Bounds);
+        Show();
+        DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds);
+    }
 
-        if (_stabilize == stabilize && _quality == quality)
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Bitmap? frame = Frame;
+        if (IsCovered || ClientSize.Width == 0 || ClientSize.Height == 0)
+            return;
+
+        if (frame is null || _paused)
         {
-            _mpv.Load(url);
-            _currentUrl = url;
+            if (_cover is not null)
+                e.Graphics.DrawImage(_cover, FillBounds(_cover.Size));
+            else
+                e.Graphics.Clear(Color.FromArgb(28, 39, 38));
+            DrawPlaybackStatus(e.Graphics);
             return;
         }
 
-        string previousUrl = _currentUrl
-            ?? throw new InvalidOperationException("Não foi possível localizar o vídeo atual.");
-        bool previousStabilize = _stabilize;
-        VideoQuality previousQuality = _quality;
+        var destination = FillBounds(frame.Size);
+        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+        e.Graphics.DrawImage(frame, destination, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, _adjustments);
 
-        _mpv.Dispose();
-        _mpv = null;
-        try
-        {
-            StartPlayer(url, stabilize, quality);
-        }
-        catch (Exception switchError)
-        {
-            try
-            {
-                StartPlayer(previousUrl, previousStabilize, previousQuality);
-            }
-            catch (Exception restoreError)
-            {
-                throw new AggregateException(
-                    "Não foi possível aplicar as novas opções nem restaurar o wallpaper anterior.",
-                    switchError,
-                    restoreError);
-            }
-
-            throw;
-        }
+        if (_overlay is { } overlay)
+            DrawOverlay(e.Graphics, overlay);
     }
 
-    private void StartPlayer(string url, bool stabilize, VideoQuality quality)
+    private void DrawPlaybackStatus(Graphics graphics)
     {
-        var player = new MpvPlayer(Handle, stabilize, quality, Bounds.Height);
-        try
-        {
-            player.Load(url);
-        }
-        catch
-        {
-            player.Dispose();
-            throw;
-        }
-
-        _mpv = player;
-        _overlayInfo = null;
-        _currentUrl = url;
-        _stabilize = stabilize;
-        _quality = quality;
+        using var shade = new SolidBrush(Color.FromArgb(130, 13, 20, 20));
+        graphics.FillRectangle(shade, ClientRectangle);
+        using var title = new Font("Segoe UI", 22, FontStyle.Bold);
+        using var caption = new Font("Segoe UI", 13);
+        int center = ClientSize.Height / 2;
+        var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+        TextRenderer.DrawText(graphics, _location, title, new Rectangle(12, center - title.Height,
+            Math.Max(1, ClientSize.Width - 24), title.Height + 4), Color.White, flags);
+        string status = _paused ? "Reprodução pausada" : "Conectando à transmissão" + new string('.', 1 + (int)(Environment.TickCount64 / 500 % 3));
+        TextRenderer.DrawText(graphics, status, caption, new Rectangle(0, center + 8, ClientSize.Width,
+            caption.Height + 4), Color.FromArgb(163, 248, 207), flags);
     }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    private Rectangle FillBounds(Size size)
     {
-        _mpv?.Dispose();
-        _mpv = null;
-        base.OnFormClosing(e);
+        double scale = Math.Max((double)ClientSize.Width / size.Width, (double)ClientSize.Height / size.Height);
+        int width = (int)Math.Ceiling(size.Width * scale);
+        int height = (int)Math.Ceiling(size.Height * scale);
+        return new Rectangle((ClientSize.Width - width) / 2, (ClientSize.Height - height) / 2, width, height);
     }
 
+    private void DrawOverlay(Graphics graphics, WallpaperInfo info)
+    {
+        int margin = Math.Clamp(ClientSize.Height / 40, 10, 36);
+        int width = Math.Clamp(ClientSize.Width - 2 * margin, 1, (int)Math.Round(324 * DeviceDpi / 96d));
+        if (_panel is null || _panel.Width != width || _panelDpi != DeviceDpi)
+        {
+            var replacement = WeatherPanel.Render(info, width, DeviceDpi);
+            _panel?.Dispose();
+            _panel = replacement;
+            _panelDpi = DeviceDpi;
+        }
+        graphics.DrawImageUnscaled(_panel, ClientSize.Width - width - margin, margin);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _adjustments?.Dispose();
+            _panel?.Dispose();
+        }
+        base.Dispose(disposing);
+    }
     private static class DesktopWindow
     {
         private const uint WorkerWMessage = 0x052C;
@@ -122,7 +174,9 @@ internal sealed class WallpaperForm : Form
         private const int WindowStyleIndex = -16;
         private const long ChildWindowStyle = 0x40000000L;
         private const long PopupWindowStyle = unchecked((int)0x80000000);
-        private const uint SetWindowPosFlags = 0x0004 | 0x0010 | 0x0020;
+        private const uint KeepZOrder = 0x0004;
+        private const uint NoActivate = 0x0010;
+        private const uint FrameChanged = 0x0020;
 
         private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
 
@@ -170,7 +224,18 @@ internal sealed class WallpaperForm : Form
             int height,
             uint flags);
 
-        public static void Attach(IntPtr window, Rectangle bounds)
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Point
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ScreenToClient(IntPtr window, ref Point point);
+
+        public static IntPtr Attach(IntPtr window, Rectangle bounds)
         {
             IntPtr programManager = FindWindow("Progman", null);
             if (programManager == IntPtr.Zero)
@@ -183,8 +248,14 @@ internal sealed class WallpaperForm : Form
             if (workerWindow == IntPtr.Zero)
                 throw new InvalidOperationException("Não foi possível localizar a camada de wallpaper do desktop.");
 
+            AttachChild(window, workerWindow, bounds);
+            return workerWindow;
+        }
+
+        private static void AttachChild(IntPtr window, IntPtr parent, Rectangle bounds)
+        {
             Marshal.SetLastPInvokeError(0);
-            IntPtr previousParent = SetParent(window, workerWindow);
+            IntPtr previousParent = SetParent(window, parent);
             if (previousParent == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
                 throw new InvalidOperationException("Não foi possível anexar a janela ao desktop do Windows.");
 
@@ -200,7 +271,15 @@ internal sealed class WallpaperForm : Form
             if (previousStyle == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
                 throw new InvalidOperationException("Não foi possível configurar a janela de wallpaper.");
 
-            if (!SetWindowPos(window, IntPtr.Zero, 0, 0, bounds.Width, bounds.Height, SetWindowPosFlags))
+            PositionChild(window, parent, bounds, NoActivate | FrameChanged | KeepZOrder);
+        }
+
+        internal static void PositionChild(IntPtr window, IntPtr parent, Rectangle bounds,
+            uint flags = NoActivate | KeepZOrder)
+        {
+            var origin = new Point { X = bounds.Left, Y = bounds.Top };
+            if (!ScreenToClient(parent, ref origin) ||
+                !SetWindowPos(window, IntPtr.Zero, origin.X, origin.Y, bounds.Width, bounds.Height, flags))
                 throw new InvalidOperationException("Não foi possível posicionar a janela de wallpaper.");
         }
 

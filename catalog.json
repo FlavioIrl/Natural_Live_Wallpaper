@@ -1,6 +1,7 @@
 [
   {
     "id": "helsinque",
+    "snowDestination": true,
     "snowyRecording": true,
     "latitude": 60.1699,
     "longitude": 24.9384,
@@ -14,6 +15,7 @@
   },
   {
     "id": "strawberry-california",
+    "snowDestination": true,
     "latitude": 38.198,
     "longitude": -120.01,
     "timeZone": "America/Los_Angeles",
@@ -74,6 +76,7 @@
   },
   {
     "id": "finlandia-multicameras",
+    "snowDestination": true,
     "timeZone": "Europe/Helsinki",
     "name": "Finlândia ao vivo",
     "category": "Multicâmeras",
@@ -84,6 +87,7 @@
   },
   {
     "id": "cataratas-niagara",
+    "snowDestination": true,
     "latitude": 43.08,
     "longitude": -79.075,
     "timeZone": "America/Toronto",
@@ -108,6 +112,7 @@
   },
   {
     "id": "mammoth-mountain-main-lodge",
+    "snowDestination": true,
     "latitude": 37.651,
     "longitude": -119.037,
     "timeZone": "America/Los_Angeles",
@@ -120,6 +125,7 @@
   },
   {
     "id": "canmore-ha-ling",
+    "snowDestination": true,
     "latitude": 51.089,
     "longitude": -115.36,
     "timeZone": "America/Edmonton",
@@ -132,6 +138,7 @@
   },
   {
     "id": "white-rock-pier",
+    "snowDestination": true,
     "latitude": 49.019,
     "longitude": -122.806,
     "timeZone": "America/Vancouver",
@@ -144,6 +151,7 @@
   },
   {
     "id": "whitehorse-aurora",
+    "snowDestination": true,
     "latitude": 60.693,
     "longitude": -135.065,
     "timeZone": "America/Whitehorse",
@@ -168,6 +176,7 @@
   },
   {
     "id": "porto-vancouver",
+    "snowDestination": true,
     "latitude": 49.288,
     "longitude": -123.111,
     "timeZone": "America/Vancouver",
@@ -180,6 +189,7 @@
   },
   {
     "id": "hyland-hills-bloomington",
+    "snowDestination": true,
     "latitude": 44.844,
     "longitude": -93.362,
     "timeZone": "America/Chicago",
@@ -192,6 +202,7 @@
   },
   {
     "id": "palisades-tahoe",
+    "snowDestination": true,
     "latitude": 39.197,
     "longitude": -120.235,
     "timeZone": "America/Los_Angeles",
@@ -222,5 +233,44 @@
     "description": "Transmissão contínua que alterna entre câmeras de praias e pontos de surfe.",
     "cover": "Assets/hm9iAviOZ20.jpg",
     "url": "https://www.youtube.com/watch?v=hm9iAviOZ20"
+  },
+  {
+    "id": "lech-schmelzhof",
+    "snowDestination": true,
+    "latitude": 47.205755,
+    "longitude": 10.137962,
+    "timeZone": "Europe/Vienna",
+    "name": "Schmelzhof, Lech am Arlberg",
+    "category": "Montanhas",
+    "region": "Europa",
+    "description": "Vista do monte Schlegelkopf a partir do Schmelzhof, a 1.440 m de altitude em Lech, na Áustria. Câmera: Foto-Webcam.eu (www.foto-webcam.eu/webcam/schmelzhof/).",
+    "cover": "Assets/lech-schmelzhof.jpg",
+    "url": "https://www.foto-webcam.eu/webcam/schmelzhof/live/master.m3u8"
+  },
+  {
+    "id": "cracovia-ponte-pilsudski",
+    "snowDestination": true,
+    "latitude": 50.0451,
+    "longitude": 19.9464,
+    "timeZone": "Europe/Warsaw",
+    "name": "Ponte Piłsudski, Cracóvia",
+    "category": "Cidades",
+    "region": "Europa",
+    "description": "Vista ao vivo do rio Vístula e da ponte Józef Piłsudski em Cracóvia, Polônia. Câmera da WebCamera.pl.",
+    "cover": "Assets/cracovia-ponte-pilsudski.jpg",
+    "url": "https://hoktastream3.webcamera.pl/krakowkladka_cam_a51738/krakowkladka_cam_a51738.stream/playlist.m3u8"
+  },
+  {
+    "id": "cracovia-praca-todos-os-santos",
+    "snowDestination": true,
+    "latitude": 50.0588,
+    "longitude": 19.9369,
+    "timeZone": "Europe/Warsaw",
+    "name": "Praça de Todos os Santos, Cracóvia",
+    "category": "Cidades",
+    "region": "Europa",
+    "description": "Vista ao vivo da praça Plac Wszystkich Świętych, no centro histórico de Cracóvia, Polônia. Câmera da WebCamera.pl.",
+    "cover": "Assets/cracovia-praca-todos-os-santos.jpg",
+    "url": "https://hoktastream3.webcamera.pl/krakow_cam_6f3258/krakow_cam_6f3258.stream/playlist.m3u8"
   }
 ]

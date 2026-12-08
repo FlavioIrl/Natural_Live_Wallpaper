@@ -4,8 +4,22 @@ using System.Windows;
 
 namespace NaturalLifeWallpaper;
 
-public sealed class CatalogItem
+public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    [JsonIgnore] public string Availability { get; private set; } = "Ainda não testada";
+    [JsonIgnore] public bool CanRetry { get; private set; }
+
+    internal void SetAvailability(string message, bool failed = false)
+    {
+        if (Availability == message && CanRetry == failed) return;
+        Availability = message;
+        CanRetry = failed;
+        PropertyChanged?.Invoke(this, new(nameof(Availability)));
+        PropertyChanged?.Invoke(this, new(nameof(CanRetry)));
+    }
+
     [JsonPropertyName("cover")]
     public string? Cover { get; set; }
 
@@ -41,6 +55,9 @@ public sealed class CatalogItem
 
     [JsonPropertyName("timeZone")]
     public string? TimeZone { get; set; }
+
+    [JsonPropertyName("snowDestination")]
+    public bool SnowDestination { get; set; }
 
     [JsonPropertyName("snowyRecording")]
     public bool SnowyRecording { get; set; }
