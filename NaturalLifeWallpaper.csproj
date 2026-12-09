@@ -14,6 +14,7 @@
 
   <!-- Copia a libmpv (da pasta libs) para junto do .exe ao compilar -->
   <ItemGroup>
+    <EmbeddedResource Include="Assets\montanha.ico" LogicalName="NaturalLifeWallpaper.Montanha.ico" />
     <None Update="libs\libmpv-2.dll" TargetPath="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="catalog.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\*.png" CopyToOutputDirectory="PreserveNewest" />

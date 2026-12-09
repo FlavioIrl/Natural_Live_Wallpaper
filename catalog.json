@@ -1,5 +1,14 @@
 [
   {
+    "id": "aquario-desempenho",
+    "name": "Aquário 4K",
+    "category": "Desempenho",
+    "region": "Aquário",
+    "description": "Live de referência para comparar a fluidez do wallpaper. Passe o mouse sobre a resolução para ver o desempenho.",
+    "cover": "Assets/xCLTpcx9aO8.jpg",
+    "url": "https://www.youtube.com/watch?v=xCLTpcx9aO8"
+  },
+  {
     "id": "helsinque",
     "snowDestination": true,
     "snowyRecording": true,

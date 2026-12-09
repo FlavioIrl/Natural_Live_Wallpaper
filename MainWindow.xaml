@@ -439,7 +439,7 @@
                           VerticalAlignment="Center" SelectedIndex="2" AutomationProperties.Name="Pausa do wallpaper">
                     <ComboBoxItem Content="Por monitor"/>
                     <ComboBoxItem Content="Pausar em tela cheia"/>
-                    <ComboBoxItem Content="Pausar com outro app"/>
+                    <ComboBoxItem Content="Pausar ao maximizar"/>
                 </ComboBox>
                 <StackPanel x:Name="QualityControls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock x:Name="VideoResolutionText" Foreground="{StaticResource Accent}"

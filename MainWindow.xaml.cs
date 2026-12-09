@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private int _catalogPageSize = 6;
     private readonly Forms.ContextMenuStrip _trayMenu;
     private readonly Forms.NotifyIcon _trayIcon;
+    private readonly System.Drawing.Icon _mountainIcon;
     private WindowState _restoreState = WindowState.Normal;
     private bool _exitRequested;
     private readonly List<CatalogItem> _items = [];
@@ -27,6 +28,10 @@ public partial class MainWindow : Window
     private WallpaperSession? _wallpaper;
     private CatalogItem? _wallpaperItem;
     private bool _wallpaperReady;
+    private sealed record WallpaperSelection(CatalogItem Item, bool Stabilize, VideoQuality Quality);
+    private WallpaperSelection? _wallpaperSelection;
+    private WallpaperSelection? _lastConfirmedWallpaper;
+    private bool _restoringWallpaper;
     private readonly HashSet<string> _favorites = new(StringComparer.Ordinal);
     private readonly string _favoritesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -68,9 +73,10 @@ public partial class MainWindow : Window
             Close();
         });
 
+        _mountainIcon = new System.Drawing.Icon(typeof(MainWindow), "Montanha.ico");
         _trayIcon = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = _mountainIcon,
             Text = "Natural Life Wallpaper",
             ContextMenuStrip = _trayMenu,
             Visible = true
@@ -246,7 +252,8 @@ public partial class MainWindow : Window
             if (_expandedTile is { DataContext: CatalogItem openItem } tile)
                 UpdateTileWeather(tile, openItem);
         }
-        string? videoResolution = _wallpaper?.GetVideoResolution();
+        var observedSession = _wallpaper;
+        string? videoResolution = observedSession?.GetVideoResolution();
         if (_wallpaperItem is { } playing && _wallpaper is { } session && !playing.CanRetry)
         {
             if (session.IsSuspended) playing.SetAvailability("Pausada para economizar recursos");
@@ -255,7 +262,8 @@ public partial class MainWindow : Window
         }
         if (_activePlaylist is null)
             UpdateManualWallpaper(videoResolution);
-        VideoResolutionText.Text = videoResolution ?? "";
+        VideoResolutionText.Text = ReferenceEquals(observedSession, _wallpaper) ? videoResolution ?? "" : "";
+        VideoResolutionText.ToolTip = _wallpaper?.PerformanceSummary;
         UpdatePlaybackAppearance();
         UpdatePlaylist();
         if (_items.Count == 0 || _weatherLoading || DateTimeOffset.UtcNow < _nextWeatherRefresh)
@@ -320,10 +328,8 @@ public partial class MainWindow : Window
         {
             var local = LocalDateTimeFor(item, DateTimeOffset.UtcNow);
             var weather = WeatherFor(item);
-            string? weatherTime = weather is null ? null
-                : LocalDateTimeFor(item, weather.ObservedAt)?.ToString("HH:mm", Portuguese);
             overlay = new(item.Name, local?.ToString("HH:mm", Portuguese),
-                local?.ToString("dd MMM", Portuguese), weather, weatherTime);
+                local?.ToString("dd MMM", Portuguese), weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
         }
 
         try
@@ -489,24 +495,41 @@ public partial class MainWindow : Window
             2 => VideoQuality.High,
             _ => VideoQuality.Automatic
         };
+        StartWallpaper(new WallpaperSelection(item, StabilizeCheckBox.IsChecked == true, quality));
+    }
 
-        var replacement = WallpaperSession.Start(item, StabilizeCheckBox.IsChecked == true, quality,
+    private void StartWallpaper(WallpaperSelection selection, bool restoring = false)
+    {
+        var item = selection.Item;
+        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality,
             (PlaybackPauseMode)PauseModeCombo.SelectedIndex);
         _wallpaper?.Dispose();
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
 
         _wallpaper = replacement;
-        _requestedLiveId = item.Id;
-        item.SetAvailability("Aguardando reprodução");
+        _wallpaperItem = item;
+        _wallpaperSelection = selection;
+        _restoringWallpaper = restoring;
         _wallpaperReady = false;
+        VideoResolutionText.Text = "";
+        item.SetAvailability("Aguardando reprodução");
 
         UpdatePlaybackControls();
-        _wallpaperItem = item;
-        SaveSession();
         ApplyImageAdjustments();
-        StatusText.Text = $"Conectando a {item.Name}…";
+        StatusText.Text = $"Conectando a {item.Name}.";
         UpdateLocationInfo();
+    }
+
+    private void ConfirmWallpaper()
+    {
+        if (_wallpaperReady || _wallpaperSelection is not { } selection)
+            return;
+
+        _wallpaperReady = true;
+        _lastConfirmedWallpaper = selection;
+        _requestedLiveId = selection.Item.Id;
+        SaveSession();
     }
 
     private void UpdateManualWallpaper(string? videoResolution)
@@ -517,17 +540,44 @@ public partial class MainWindow : Window
         string? failure = _wallpaper.GetPlaybackFailure();
         if (failure is not null || _wallpaper.HasTimedOut)
         {
-            item.SetAvailability(failure ?? "A transmissão demorou a responder.", true);
+            string reason = failure ?? "A transmissão demorou a responder.";
+            item.SetAvailability(reason, true);
+            var previous = !_wallpaperReady && !_restoringWallpaper &&
+                _lastConfirmedWallpaper != _wallpaperSelection ? _lastConfirmedWallpaper : null;
+            bool wasRestoring = _restoringWallpaper;
             CloseWallpaper();
+
+            if (previous is not null)
+            {
+                try
+                {
+                    StartWallpaper(previous, restoring: true);
+                    StatusText.Text = $"Não foi possível abrir {item.Name}. Voltando para {previous.Item.Name}.";
+                    return;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    CloseWallpaper();
+                    previous.Item.SetAvailability(ex.Message, true);
+                    reason = $"Não foi possível restaurar {previous.Item.Name}.";
+                    _requestedLiveId = null;
+                }
+            }
+
+            if (_requestedLiveId == item.Id)
+                _requestedLiveId = null;
+            SaveSession();
             UpdatePlaybackControls();
-            StatusText.Text = failure ?? "A transmissão demorou a responder.";
+            StatusText.Text = wasRestoring ? $"Não foi possível restaurar {item.Name}. {reason}" : reason;
             return;
         }
 
         if (videoResolution is not null && !_wallpaperReady)
         {
-            _wallpaperReady = true;
-            StatusText.Text = $"{item.Name} aplicada";
+            ConfirmWallpaper();
+            StatusText.Text = _restoringWallpaper
+                ? $"{item.Name} restaurada"
+                : $"{item.Name} aplicada";
         }
     }
 
@@ -537,6 +587,7 @@ public partial class MainWindow : Window
     {
         StopPlaylist();
         CloseWallpaper();
+        _lastConfirmedWallpaper = null;
         _requestedLiveId = null;
         UpdatePlaybackControls();
         SaveSession();
@@ -550,6 +601,9 @@ public partial class MainWindow : Window
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
         _wallpaperItem = null;
+        _wallpaperSelection = null;
+        _wallpaperReady = false;
+        _restoringWallpaper = false;
         VideoResolutionText.Text = "";
     }
 
@@ -605,7 +659,8 @@ public partial class MainWindow : Window
         string? failure = _wallpaper?.GetPlaybackFailure();
         bool failed = failure is not null || _wallpaper?.HasTimedOut == true;
         if (failed) current?.SetAvailability(failure ?? "A transmissão demorou a responder.", true);
-        if (_wallpaper?.GetVideoResolution() is not null) _wallpaperReady = true;
+        if (!failed && _wallpaper?.GetVideoResolution() is not null)
+            ConfirmWallpaper();
         if (failed && current is not null)
             _playlistRetryAfter[current] = now.AddMinutes(2);
 
@@ -978,6 +1033,7 @@ public partial class MainWindow : Window
         _sessionLoaded = false;
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
+        _mountainIcon.Dispose();
         _trayMenu.Dispose();
         StopWallpaper();
         _clock.Stop();

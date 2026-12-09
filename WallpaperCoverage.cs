@@ -40,9 +40,34 @@ internal static class WallpaperCoverage
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
-    public static bool IsOtherAppFocused()
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr window);
+
+    internal sealed class MaximizedPause
     {
-        IntPtr window = GetForegroundWindow();
+        private IntPtr _pausingWindow;
+        private IntPtr _inheritedWindow;
+
+        public bool IsRequested() => ShouldPauseFor(GetForegroundWindow());
+
+        private bool ShouldPauseFor(IntPtr foreground)
+        {
+            if (foreground == IntPtr.Zero) return false;
+
+            bool maximized = IsMaximizedAppWindow(foreground);
+            // Closing a window can activate another maximized app underneath it.
+            if (maximized && _pausingWindow != IntPtr.Zero && !IsWindowVisible(_pausingWindow))
+                _inheritedWindow = foreground;
+            else if (!maximized || foreground != _inheritedWindow)
+                _inheritedWindow = IntPtr.Zero;
+
+            _pausingWindow = maximized && foreground != _inheritedWindow ? foreground : IntPtr.Zero;
+            return _pausingWindow != IntPtr.Zero;
+        }
+    }
+
+    private static bool IsMaximizedAppWindow(IntPtr window)
+    {
         if (window == IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window))
             return false;
 
@@ -51,7 +76,11 @@ internal static class WallpaperCoverage
 
         var name = new StringBuilder(128);
         GetClassName(window, name, name.Capacity);
-        return name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow");
+        if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or "#32768")
+            return false;
+
+        return IsZoomed(window) || (GetWindowRect(window, out var rect) &&
+            Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom).Contains(Screen.FromHandle(window).Bounds));
     }
 
     public static bool IsPrimaryFullscreen()

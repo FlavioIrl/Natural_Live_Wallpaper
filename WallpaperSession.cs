@@ -4,17 +4,27 @@ using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
-internal enum PlaybackPauseMode { PerMonitor, Fullscreen, OtherApp }
+internal enum PlaybackPauseMode { PerMonitor, Fullscreen, MaximizedApp }
 
 internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
+    private WallpaperCoverage.MaximizedPause? _maximizedPause;
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
-    private readonly DispatcherTimer _frameTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private int _frameQueued;
+    private long _sampleStart;
+    private long _lastRenderTime;
+    private long _longestGap;
+    private int _sampleFrames;
+    private Size _visibleSize;
+    public string? PerformanceSummary { get; private set; }
     private MpvPlayer? _player;
     private Bitmap? _frame;
     private IntPtr _pixels;
     private int _stride;
+    private FrameColor _color;
+    private bool _redrawColors;
     private long? _allCoveredSince;
     private string? _failure;
     private DateTimeOffset? _loadDeadline;
@@ -48,9 +58,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             }
 
             session._coverageTimer.Tick += session.CheckCoverage;
-            session._frameTimer.Tick += session.DrawFrame;
-            WallpaperCoverage.Update(session._windows);
-            session.IsSuspended = session._windows.All(window => window.IsCovered);
+            session.IsSuspended = session.CheckPauseAndVisibility();
             session._startup = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background,
                 new Action(() => session.CheckCoverage(null, EventArgs.Empty)));
             session._coverageTimer.Start();
@@ -65,25 +73,51 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void CheckCoverage(object? sender, EventArgs args)
     {
-        WallpaperCoverage.Update(_windows);
-        UpdatePlaybackForCoverage(PauseMode switch
+        UpdatePlaybackForCoverage(CheckPauseAndVisibility());
+        if (IsSuspended || !_hasFrame) return;
+        long now = Environment.TickCount64;
+        if (_sampleStart == 0) _sampleStart = _lastRenderTime = now;
+        long elapsed = now - _sampleStart;
+        if (elapsed >= 5000 && _frame is { } frame)
         {
-            PlaybackPauseMode.OtherApp => WallpaperCoverage.IsOtherAppFocused(),
-            PlaybackPauseMode.Fullscreen => WallpaperCoverage.IsPrimaryFullscreen(),
-            _ => false
-        });
+            long gap = Math.Max(_longestGap, now - _lastRenderTime);
+            PerformanceSummary = $"Wallpaper {frame.Width} × {frame.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados\nMaior intervalo entre quadros: {gap} ms";
+            _longestGap = 0;
+            _sampleFrames = 0;
+            _sampleStart = now;
+        }
+    }
+
+    private bool CheckPauseAndVisibility()
+    {
+        if (PauseMode == PlaybackPauseMode.MaximizedApp)
+        {
+            _maximizedPause ??= new();
+            bool maximized = _maximizedPause.IsRequested();
+            if (maximized && _windows.Count == 1) return true;
+
+            WallpaperCoverage.Update(_windows);
+            return maximized && _windows.All(window => window.IsCovered);
+        }
+        else
+            _maximizedPause = null;
+        if (PauseMode == PlaybackPauseMode.Fullscreen && WallpaperCoverage.IsPrimaryFullscreen())
+            return true;
+        WallpaperCoverage.Update(_windows);
+        return _windows.All(window => window.IsCovered);
     }
 
     private void UpdatePlaybackForCoverage(bool pauseRequested)
     {
-        if (pauseRequested || _windows.All(window => window.IsCovered))
+        if (pauseRequested)
         {
             if (!IsSuspended && _player is not null) _player.SetPaused(true);
             IsSuspended = true;
             foreach (var window in _windows) window.SetPaused(true);
-            _frameTimer.Stop();
+            ResetSample();
             _allCoveredSince ??= Environment.TickCount64;
-            if (_player is not null && Environment.TickCount64 - _allCoveredSince.Value >= 2000)
+            // Keep brief switches responsive while still freeing the decoder on longer pauses.
+            if (_player is not null && Environment.TickCount64 - _allCoveredSince.Value >= 8000)
             {
                 ReleasePlayer();
                 IsSuspended = true;
@@ -97,18 +131,26 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             if (_loadDeadline.HasValue && _allCoveredSince.HasValue)
                 _loadDeadline = _loadDeadline.Value.AddMilliseconds(Environment.TickCount64 - _allCoveredSince.Value);
         }
+        int width = 0, height = 0;
         foreach (var window in _windows)
         {
             window.SetPaused(false);
             if (!_hasFrame && !window.IsCovered) window.Invalidate();
+            if (!window.IsCovered)
+            {
+                width = Math.Max(width, window.Monitor.Bounds.Width);
+                height = Math.Max(height, window.Monitor.Bounds.Height);
+            }
         }
+        if (width > 0) _visibleSize = new Size(width, height);
+        bool resuming = IsSuspended;
         _allCoveredSince = null;
         IsSuspended = false;
         if (_player is null && _failure is null)
         {
             try
             {
-                _player = new MpvPlayer(stabilize, quality, _windows.Max(window => window.Monitor.Bounds.Height));
+                _player = new MpvPlayer(stabilize, quality, _windows.Max(window => window.Monitor.Bounds.Height), QueueFrame);
                 _player.Load(url);
                 _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
             }
@@ -119,13 +161,21 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             }
         }
 
-        if (_player is not null)
-            _frameTimer.Start();
+        if (resuming && _player is not null) QueueFrame();
     }
 
-    private void DrawFrame(object? sender, EventArgs args)
+    private void QueueFrame()
     {
-        if (_player is not { } player || !player.HasFrameUpdate())
+        if (Interlocked.Exchange(ref _frameQueued, 1) == 0)
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(DrawFrame));
+    }
+
+    private void DrawFrame()
+    {
+        Interlocked.Exchange(ref _frameQueued, 0);
+        if (IsSuspended || _player is not { } player) return;
+        bool updated = player.HasFrameUpdate();
+        if (!updated && !_redrawColors)
             return;
 
         try
@@ -138,8 +188,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
                 source = new Size(16, 16);
             }
 
-            // Limit the shared CPU surface independently from the selected stream quality.
-            double scale = Math.Min(1, Math.Min(1920d / source.Width, 1080d / source.Height));
+            // Fill the visible monitors at native density with a single shared frame.
+            var target = _visibleSize.IsEmpty ? new Size(1920, 1080) : _visibleSize;
+            double scale = Math.Min(1, Math.Max((double)target.Width / source.Width, (double)target.Height / source.Height));
             var size = new Size(Math.Max(1, (int)Math.Round(source.Width * scale)),
                 Math.Max(1, (int)Math.Round(source.Height * scale)));
             if (_frame?.Size != size)
@@ -147,10 +198,19 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
             player.RenderFrame(_pixels, size, _stride);
             if (!ready) return;
+            _color.Apply(_pixels, _stride, size.Height);
+            _redrawColors = false;
             _hasFrame = true;
+            if (updated && _sampleStart != 0)
+            {
+                long now = Environment.TickCount64;
+                _longestGap = Math.Max(_longestGap, now - _lastRenderTime);
+                _lastRenderTime = now;
+                _sampleFrames++;
+            }
             foreach (WallpaperForm window in _windows)
             {
-                window.Frame = _frame;
+                window.SetFrame(_frame, _pixels, _stride);
                 if (!window.IsCovered)
                     window.Invalidate();
             }
@@ -174,7 +234,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private unsafe void ReleaseFrame()
     {
         foreach (WallpaperForm window in _windows)
-            window.Frame = null;
+            window.SetFrame(null, IntPtr.Zero, 0);
 
         _frame?.Dispose();
         _frame = null;
@@ -185,7 +245,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void ReleasePlayer()
     {
-        _frameTimer.Stop();
+        ResetSample();
         _player?.Dispose();
         _player = null;
         _loadDeadline = null;
@@ -203,10 +263,21 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     public string? GetPlaybackFailure() => _failure ?? _player?.GetPlaybackFailure();
 
+    private void ResetSample()
+    {
+        _sampleStart = 0;
+        _sampleFrames = 0;
+        _longestGap = 0;
+        PerformanceSummary = null;
+    }
+
     public void SetImageAdjustments(int brightness, int contrast, int saturation)
     {
-        foreach (WallpaperForm window in _windows)
-            window.SetImageAdjustments(brightness, contrast, saturation);
+        var color = new FrameColor(brightness, contrast, saturation);
+        if (color == _color) return;
+        _color = color;
+        _redrawColors = true;
+        if (!IsSuspended && _player is not null) QueueFrame();
     }
 
     public void SetLocationOverlay(WallpaperInfo? info)
@@ -221,7 +292,6 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         _coverageTimer.Stop();
         ReleasePlayer();
         _coverageTimer.Tick -= CheckCoverage;
-        _frameTimer.Tick -= DrawFrame;
         foreach (WallpaperForm window in _windows)
             window.Dispose();
         _windows.Clear();

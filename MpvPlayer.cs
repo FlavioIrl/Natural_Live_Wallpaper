@@ -23,6 +23,12 @@ internal sealed class MpvPlayer : IDisposable
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     private static extern ulong mpv_render_context_update(IntPtr renderer);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void RenderUpdate(IntPtr context);
+
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    private static extern void mpv_render_context_set_update_callback(IntPtr renderer, RenderUpdate? callback, IntPtr context);
+
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     private static extern unsafe int mpv_render_context_render(IntPtr renderer, RenderParameter* parameters);
 
@@ -84,11 +90,13 @@ internal sealed class MpvPlayer : IDisposable
 
     private IntPtr _ctx;
     private IntPtr _renderer;
+    private readonly RenderUpdate _onRenderUpdate;
     private bool _requiresYouTubeVerification;
     private string? _playbackFailure;
 
-    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, int displayHeight)
+    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, int displayHeight, Action requestFrame)
     {
+        _onRenderUpdate = _ => requestFrame();
         _ctx = mpv_create();
         if (_ctx == IntPtr.Zero)
             throw new InvalidOperationException("Não foi possível criar o contexto do mpv.");
@@ -128,6 +136,7 @@ internal sealed class MpvPlayer : IDisposable
                     default
                 };
                 Check(mpv_render_context_create(out _renderer, _ctx, parameters), "criação da saída de vídeo");
+                mpv_render_context_set_update_callback(_renderer, _onRenderUpdate, IntPtr.Zero);
             }
         }
         catch
@@ -251,6 +260,7 @@ internal sealed class MpvPlayer : IDisposable
         if (_ctx == IntPtr.Zero) return;
         if (_renderer != IntPtr.Zero)
         {
+            mpv_render_context_set_update_callback(_renderer, null, IntPtr.Zero);
             mpv_render_context_free(_renderer);
             _renderer = IntPtr.Zero;
         }

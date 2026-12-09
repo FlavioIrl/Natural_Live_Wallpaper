@@ -1,18 +1,16 @@
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
 internal sealed record WallpaperInfo(
-    string Location, string? Time, string? Date, CurrentWeather? Weather, string? WeatherTime);
+    string Location, string? Time, string? Date, string? Temperature);
 
 internal sealed class WallpaperForm : Form
 {
     private IntPtr _desktopHost;
     private WallpaperInfo? _overlay;
-    private Bitmap? _panel;
-    private int _panelDpi;
-    private ImageAttributes? _adjustments;
+    private Bitmap? _clockImage;
+    private Size _clockScreenSize;
     private bool _isCovered;
     private readonly Bitmap? _cover;
     private readonly string _location;
@@ -33,7 +31,59 @@ internal sealed class WallpaperForm : Form
                 Invalidate();
         }
     }
-    public Bitmap? Frame { private get; set; }
+    private Bitmap? Frame;
+    private IntPtr _framePixels;
+    private DibHeader _dib;
+
+    // StretchDIBits uses the padded storage width to compute the pitch.
+    // Its source rectangle excludes those padding pixels.
+    public void SetFrame(Bitmap? frame, IntPtr pixels, int stride)
+    {
+        Frame = frame;
+        _framePixels = pixels;
+        _dib = new DibHeader { Size = 40, Width = stride / 4, Height = -(frame?.Height ?? 0), Planes = 1, Bits = 32 };
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DibHeader
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, Bits;
+        public uint Compression, ImageSize;
+        public int PixelsPerMeterX, PixelsPerMeterY;
+        public uint ColorsUsed, ColorsImportant;
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern int StretchDIBits(IntPtr dc, int x, int y, int w, int h,
+        int srcX, int srcY, int srcW, int srcH, IntPtr pixels, ref DibHeader info, uint usage, uint rasterOp);
+
+    [DllImport("gdi32.dll")]
+    private static extern int SetStretchBltMode(IntPtr dc, int mode);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, out Point previous);
+
+    private bool CopyVideo(Graphics graphics, Rectangle target, Size source)
+    {
+        const int halftone = 4;
+        const uint sourceCopy = 0x00CC0020;
+        IntPtr dc = graphics.GetHdc();
+        int previous = SetStretchBltMode(dc, halftone);
+        bool originSet = SetBrushOrgEx(dc, 0, 0, out Point origin);
+        try
+        {
+            return StretchDIBits(dc, target.X, target.Y, target.Width, target.Height, 0, 0,
+                source.Width, source.Height, _framePixels, ref _dib, 0, sourceCopy) > 0;
+        }
+        finally
+        {
+            if (previous != 0) SetStretchBltMode(dc, previous);
+            if (originSet) SetBrushOrgEx(dc, origin.X, origin.Y, out _);
+            graphics.ReleaseHdc(dc);
+        }
+    }
 
     public WallpaperForm(Screen monitor, string location, Bitmap? cover)
     {
@@ -50,35 +100,14 @@ internal sealed class WallpaperForm : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    public void SetImageAdjustments(int brightness, int contrast, int saturation)
-    {
-        // Preserve the default contrast and saturation boost from the native player.
-        float gain = 1 + contrast / 100f;
-        float chroma = 1 + saturation / 100f;
-        float offset = brightness / 100f + (1 - gain) / 2;
-        float red = 0.2126f * (1 - chroma) * gain;
-        float green = 0.7152f * (1 - chroma) * gain;
-        float blue = 0.0722f * (1 - chroma) * gain;
-        float diagonal = chroma * gain;
-        _adjustments ??= new ImageAttributes();
-        _adjustments.SetColorMatrix(new ColorMatrix([
-            [red + diagonal, red, red, 0, 0],
-            [green, green + diagonal, green, 0, 0],
-            [blue, blue, blue + diagonal, 0, 0],
-            [0, 0, 0, 1, 0],
-            [offset, offset, offset, 0, 1]
-        ]));
-        Invalidate();
-    }
-
     public void SetLocationOverlay(WallpaperInfo? info)
     {
         if (_overlay == info)
             return;
 
+        _clockImage?.Dispose();
+        _clockImage = null;
         _overlay = info;
-        _panel?.Dispose();
-        _panel = null;
         Invalidate();
     }
 
@@ -113,8 +142,11 @@ internal sealed class WallpaperForm : Form
         }
 
         var destination = FillBounds(frame.Size);
-        e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
-        e.Graphics.DrawImage(frame, destination, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, _adjustments);
+        if (!CopyVideo(e.Graphics, destination, frame.Size))
+        {
+            e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+            e.Graphics.DrawImage(frame, destination, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel);
+        }
 
         if (_overlay is { } overlay)
             DrawOverlay(e.Graphics, overlay);
@@ -146,24 +178,22 @@ internal sealed class WallpaperForm : Form
 
     private void DrawOverlay(Graphics graphics, WallpaperInfo info)
     {
-        int margin = Math.Clamp(ClientSize.Height / 40, 10, 36);
-        int width = Math.Clamp(ClientSize.Width - 2 * margin, 1, (int)Math.Round(324 * DeviceDpi / 96d));
-        if (_panel is null || _panel.Width != width || _panelDpi != DeviceDpi)
+        if (_clockImage is null || _clockScreenSize != ClientSize)
         {
-            var replacement = WeatherPanel.Render(info, width, DeviceDpi);
-            _panel?.Dispose();
-            _panel = replacement;
-            _panelDpi = DeviceDpi;
+            var replacement = WeatherPanel.RenderClock(info, ClientSize);
+            _clockImage?.Dispose();
+            _clockImage = replacement;
+            _clockScreenSize = ClientSize;
         }
-        graphics.DrawImageUnscaled(_panel, ClientSize.Width - width - margin, margin);
+        graphics.DrawImageUnscaled(_clockImage, (ClientSize.Width - _clockImage.Width) / 2,
+            (ClientSize.Height - _clockImage.Height) / 2);
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            _adjustments?.Dispose();
-            _panel?.Dispose();
+            _clockImage?.Dispose();
         }
         base.Dispose(disposing);
     }
