@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace NaturalLifeWallpaper;
 
 internal sealed record WallpaperInfo(
-    string Location, string? Time, string? Date, string? Temperature);
+    string Location, string? Secondary, string? Time, string? Date, string? Temperature);
 
 internal sealed class WallpaperForm : Form
 {
@@ -11,6 +11,7 @@ internal sealed class WallpaperForm : Form
     private WallpaperInfo? _overlay;
     private Bitmap? _clockImage;
     private Size _clockScreenSize;
+    private Control? _videoSurface;
     private bool _isCovered;
     private readonly Bitmap? _cover;
     private readonly string _location;
@@ -100,21 +101,52 @@ internal sealed class WallpaperForm : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    public void SetLocationOverlay(WallpaperInfo? info)
+    internal IntPtr VideoHandle
+    {
+        get
+        {
+            if (_videoSurface is null)
+            {
+                _videoSurface = new VideoSurface
+                {
+                    Bounds = ClientRectangle, Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                    Visible = false, TabStop = false
+                };
+                Controls.Add(_videoSurface);
+            }
+            return _videoSurface.Handle;
+        }
+    }
+
+    internal void ShowVideoSurface(bool visible)
+    {
+        if (_videoSurface is null || _videoSurface.Visible == visible) return;
+        _videoSurface.Visible = visible;
+        if (!visible) Invalidate();
+    }
+
+    private sealed class VideoSurface : Control
+    {
+        public VideoSurface() => SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint, true);
+    }
+
+    public bool SetLocationOverlay(WallpaperInfo? info)
     {
         if (_overlay == info)
-            return;
+            return false;
 
         _clockImage?.Dispose();
         _clockImage = null;
         _overlay = info;
         Invalidate();
+        return true;
     }
 
     public void SetPaused(bool paused)
     {
         if (_paused == paused) return;
         _paused = paused;
+        if (paused) ShowVideoSurface(false);
         Invalidate();
     }
 
@@ -128,7 +160,7 @@ internal sealed class WallpaperForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         Bitmap? frame = Frame;
-        if (IsCovered || ClientSize.Width == 0 || ClientSize.Height == 0)
+        if (IsCovered || _videoSurface?.Visible == true || ClientSize.Width == 0 || ClientSize.Height == 0)
             return;
 
         if (frame is null || _paused)
@@ -148,8 +180,9 @@ internal sealed class WallpaperForm : Form
             e.Graphics.DrawImage(frame, destination, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel);
         }
 
-        if (_overlay is { } overlay)
-            DrawOverlay(e.Graphics, overlay);
+        if (GetClockImage() is { } clock)
+            e.Graphics.DrawImageUnscaled(clock, (ClientSize.Width - clock.Width) / 2,
+                (ClientSize.Height - clock.Height) / 2);
     }
 
     private void DrawPlaybackStatus(Graphics graphics)
@@ -176,8 +209,9 @@ internal sealed class WallpaperForm : Form
         return new Rectangle((ClientSize.Width - width) / 2, (ClientSize.Height - height) / 2, width, height);
     }
 
-    private void DrawOverlay(Graphics graphics, WallpaperInfo info)
+    internal Bitmap? GetClockImage()
     {
+        if (_overlay is not { } info) return null;
         if (_clockImage is null || _clockScreenSize != ClientSize)
         {
             var replacement = WeatherPanel.RenderClock(info, ClientSize);
@@ -185,8 +219,7 @@ internal sealed class WallpaperForm : Form
             _clockImage = replacement;
             _clockScreenSize = ClientSize;
         }
-        graphics.DrawImageUnscaled(_clockImage, (ClientSize.Width - _clockImage.Width) / 2,
-            (ClientSize.Height - _clockImage.Height) / 2);
+        return _clockImage;
     }
 
     protected override void Dispose(bool disposing)

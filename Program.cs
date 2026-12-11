@@ -35,6 +35,12 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 
+    [JsonPropertyName("displayPrimary")]
+    public string? DisplayPrimary { get; set; }
+
+    [JsonPropertyName("displaySecondary")]
+    public string? DisplaySecondary { get; set; }
+
     [JsonPropertyName("category")]
     public string Category { get; set; } = "";
 
@@ -65,13 +71,35 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
 
 public static class Program
 {
+    private const string InstanceMutexName = "NaturalLifeWallpaper.SingleInstance";
+    private const string ActivateEventName = "NaturalLifeWallpaper.ActivateExisting";
+
+    internal static EventWaitHandle? ActivationEvent { get; private set; }
+
     [STAThread]
     public static void Main()
     {
+        using var activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+        ActivationEvent = activationEvent;
+        using var instanceMutex = new Mutex(initiallyOwned: true, InstanceMutexName, out bool isFirstInstance);
+        if (!isFirstInstance)
+        {
+            activationEvent.Set();
+            return;
+        }
+
         var app = new System.Windows.Application
         {
             ShutdownMode = ShutdownMode.OnMainWindowClose
         };
-        app.Run(new MainWindow());
+        try
+        {
+            app.Run(new MainWindow());
+        }
+        finally
+        {
+            instanceMutex.ReleaseMutex();
+            ActivationEvent = null;
+        }
     }
 }

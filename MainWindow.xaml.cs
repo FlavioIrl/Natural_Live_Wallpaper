@@ -244,6 +244,9 @@ public partial class MainWindow : Window
 
     private async void Clock_Tick(object? sender, EventArgs e)
     {
+        if (Program.ActivationEvent?.WaitOne(0) == true)
+            RestoreFromTray();
+
         var now = DateTimeOffset.UtcNow;
         if (now >= _nextClockRefresh)
         {
@@ -326,10 +329,15 @@ public partial class MainWindow : Window
         WallpaperInfo? overlay = null;
         if (WallpaperInfoCheckBox.IsChecked == true)
         {
-            var local = LocalDateTimeFor(item, DateTimeOffset.UtcNow);
+            var computerTime = DateTimeOffset.Now;
+            var locationTime = LocalDateTimeFor(item, computerTime);
+            var clockTime = locationTime ?? computerTime;
+            string date = locationTime.HasValue
+                ? clockTime.ToString("dd MMM", Portuguese)
+                : $"{clockTime.ToString("dddd", Portuguese)} · Hora do computador";
             var weather = WeatherFor(item);
-            overlay = new(item.Name, local?.ToString("HH:mm", Portuguese),
-                local?.ToString("dd MMM", Portuguese), weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
+            overlay = new(item.DisplayPrimary ?? item.Name, item.DisplaySecondary, clockTime.ToString("HH:mm", Portuguese),
+                date, weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
         }
 
         try

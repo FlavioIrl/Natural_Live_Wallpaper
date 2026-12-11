@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using SharpGen.Runtime;
 
 namespace NaturalLifeWallpaper;
 
@@ -20,11 +21,14 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private Size _visibleSize;
     public string? PerformanceSummary { get; private set; }
     private MpvPlayer? _player;
+    private D3D11Wallpaper? _d3d11;
+    private bool _d3d11Failed;
+    private Size _renderedSize;
     private Bitmap? _frame;
     private IntPtr _pixels;
     private int _stride;
     private FrameColor _color;
-    private bool _redrawColors;
+    private bool _redrawFrame;
     private long? _allCoveredSince;
     private string? _failure;
     private DateTimeOffset? _loadDeadline;
@@ -78,10 +82,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         long now = Environment.TickCount64;
         if (_sampleStart == 0) _sampleStart = _lastRenderTime = now;
         long elapsed = now - _sampleStart;
-        if (elapsed >= 5000 && _frame is { } frame)
+        if (elapsed >= 5000 && _player is { } player)
         {
             long gap = Math.Max(_longestGap, now - _lastRenderTime);
-            PerformanceSummary = $"Wallpaper {frame.Width} × {frame.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados\nMaior intervalo entre quadros: {gap} ms";
+            string output = _d3d11 is null ? "Renderização por software" : "Direct3D 11";
+            string decoder = player.HardwareDecoder is { } hardware and not "no" ? hardware : "software";
+            PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}";
             _longestGap = 0;
             _sampleFrames = 0;
             _sampleStart = now;
@@ -142,7 +148,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
                 height = Math.Max(height, window.Monitor.Bounds.Height);
             }
         }
-        if (width > 0) _visibleSize = new Size(width, height);
+        if (width > 0)
+        {
+            var visibleSize = new Size(width, height);
+            _redrawFrame |= visibleSize != _visibleSize;
+            _visibleSize = visibleSize;
+        }
         bool resuming = IsSuspended;
         _allCoveredSince = null;
         IsSuspended = false;
@@ -150,7 +161,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         {
             try
             {
-                _player = new MpvPlayer(stabilize, quality, _windows.Max(window => window.Monitor.Bounds.Height), QueueFrame);
+                _player = CreatePlayer();
                 _player.Load(url);
                 _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
             }
@@ -161,7 +172,36 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             }
         }
 
-        if (resuming && _player is not null) QueueFrame();
+        if (_player is not null && (resuming || (_redrawFrame && _hasFrame)))
+        {
+            _redrawFrame = true;
+            QueueFrame();
+        }
+    }
+
+    private MpvPlayer CreatePlayer()
+    {
+        int displayHeight = _windows.Max(window => window.Monitor.Bounds.Height);
+        if (!stabilize && !_d3d11Failed)
+        {
+            try
+            {
+                _d3d11 = new D3D11Wallpaper();
+                return new MpvPlayer(false, quality, displayHeight, QueueFrame, _d3d11.Device);
+            }
+            catch (Exception error) when (error is SharpGenException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                FallBackToSoftware(error);
+            }
+        }
+        return new MpvPlayer(stabilize, quality, displayHeight, QueueFrame);
+    }
+
+    private void FallBackToSoftware(Exception error)
+    {
+        System.Diagnostics.Trace.TraceWarning("Direct3D 11 wallpaper: {0}", error.Message);
+        _d3d11Failed = true;
+        ReleasePlayer();
     }
 
     private void QueueFrame()
@@ -175,7 +215,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         Interlocked.Exchange(ref _frameQueued, 0);
         if (IsSuspended || _player is not { } player) return;
         bool updated = player.HasFrameUpdate();
-        if (!updated && !_redrawColors)
+        if (!updated && !_redrawFrame)
             return;
 
         try
@@ -193,13 +233,13 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             double scale = Math.Min(1, Math.Max((double)target.Width / source.Width, (double)target.Height / source.Height));
             var size = new Size(Math.Max(1, (int)Math.Round(source.Width * scale)),
                 Math.Max(1, (int)Math.Round(source.Height * scale)));
-            if (_frame?.Size != size)
-                CreateFrame(size);
-
-            player.RenderFrame(_pixels, size, _stride);
+            if (_d3d11 is not null)
+                _d3d11.Draw(player, size, _color, _windows, ready);
+            else
+                DrawSoftwareFrame(player, size, ready);
             if (!ready) return;
-            _color.Apply(_pixels, _stride, size.Height);
-            _redrawColors = false;
+            _renderedSize = size;
+            _redrawFrame = false;
             _hasFrame = true;
             if (updated && _sampleStart != 0)
             {
@@ -208,17 +248,29 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
                 _lastRenderTime = now;
                 _sampleFrames++;
             }
-            foreach (WallpaperForm window in _windows)
-            {
-                window.SetFrame(_frame, _pixels, _stride);
-                if (!window.IsCovered)
-                    window.Invalidate();
-            }
+        }
+        catch (Exception exception) when (_d3d11 is not null && exception is (SharpGenException or InvalidOperationException))
+        {
+            FallBackToSoftware(exception);
         }
         catch (InvalidOperationException exception)
         {
             _failure = exception.Message;
             ReleasePlayer();
+        }
+    }
+
+    private void DrawSoftwareFrame(MpvPlayer player, Size size, bool ready)
+    {
+        if (_frame?.Size != size)
+            CreateFrame(size);
+        player.RenderFrame(_pixels, size, _stride);
+        if (!ready) return;
+        _color.Apply(_pixels, _stride, size.Height);
+        foreach (var window in _windows)
+        {
+            window.SetFrame(_frame, _pixels, _stride);
+            if (!window.IsCovered) window.Invalidate();
         }
     }
 
@@ -248,6 +300,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         ResetSample();
         _player?.Dispose();
         _player = null;
+        _d3d11?.Dispose();
+        _d3d11 = null;
         _loadDeadline = null;
         ReleaseFrame();
     }
@@ -276,14 +330,20 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         var color = new FrameColor(brightness, contrast, saturation);
         if (color == _color) return;
         _color = color;
-        _redrawColors = true;
+        _redrawFrame = true;
         if (!IsSuspended && _player is not null) QueueFrame();
     }
 
     public void SetLocationOverlay(WallpaperInfo? info)
     {
+        bool changed = false;
         foreach (WallpaperForm window in _windows)
-            window.SetLocationOverlay(info);
+            changed |= window.SetLocationOverlay(info);
+        if (changed && _d3d11 is not null && !IsSuspended)
+        {
+            _redrawFrame = true;
+            QueueFrame();
+        }
     }
 
     public void Dispose()

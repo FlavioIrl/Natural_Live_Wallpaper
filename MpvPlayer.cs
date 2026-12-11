@@ -8,7 +8,7 @@ internal sealed class MpvPlayer : IDisposable
 {
     private const string Dll = "libmpv-2.dll";
 
-    private enum RenderParameterType { ApiType = 1, BlockForTargetTime = 12, Size = 17, Format = 18, Stride = 19, Pixels = 20 }
+    private enum RenderParameterType { ApiType = 1, BlockForTargetTime = 12, Size = 17, Format = 18, Stride = 19, Pixels = 20, D3D11Init = 21, D3D11Target = 22 }
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly struct RenderParameter(RenderParameterType type, IntPtr data)
@@ -94,7 +94,7 @@ internal sealed class MpvPlayer : IDisposable
     private bool _requiresYouTubeVerification;
     private string? _playbackFailure;
 
-    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, int displayHeight, Action requestFrame)
+    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, int displayHeight, Action requestFrame, IntPtr device = default)
     {
         _onRenderUpdate = _ => requestFrame();
         _ctx = mpv_create();
@@ -104,7 +104,7 @@ internal sealed class MpvPlayer : IDisposable
         try
         {
             SetOption("vo", "libmpv");
-            SetOption("hwdec", "d3d11va-copy");
+            SetOption("hwdec", device == IntPtr.Zero ? "d3d11va-copy" : "d3d11va");
             SetOption("demuxer-max-bytes", "67108864");
             SetOption("demuxer-max-back-bytes", "8388608");
             SetOption("cache-secs", "20");
@@ -128,11 +128,12 @@ internal sealed class MpvPlayer : IDisposable
             Check(mpv_initialize(_ctx), "mpv_initialize");
             Check(mpv_request_log_messages(_ctx, "error"), "mpv_request_log_messages");
 
-            fixed (byte* api = "sw"u8)
+            fixed (byte* api = device == IntPtr.Zero ? "sw"u8 : "d3d11"u8)
             {
                 RenderParameter* parameters = stackalloc RenderParameter[]
                 {
                     new(RenderParameterType.ApiType, (IntPtr)api),
+                    device == IntPtr.Zero ? default : new(RenderParameterType.D3D11Init, (IntPtr)(&device)),
                     default
                 };
                 Check(mpv_render_context_create(out _renderer, _ctx, parameters), "criação da saída de vídeo");
@@ -200,6 +201,20 @@ internal sealed class MpvPlayer : IDisposable
     }
 
     public bool HasFrameUpdate() => (mpv_render_context_update(_renderer) & 1) != 0;
+
+    public string? HardwareDecoder => GetProperty("hwdec-current");
+
+    public unsafe void RenderTexture(IntPtr texture)
+    {
+        int blockForTargetTime = 0;
+        RenderParameter* parameters = stackalloc RenderParameter[]
+        {
+            new(RenderParameterType.D3D11Target, (IntPtr)(&texture)),
+            new(RenderParameterType.BlockForTargetTime, (IntPtr)(&blockForTargetTime)),
+            default
+        };
+        Check(mpv_render_context_render(_renderer, parameters), "renderização Direct3D 11");
+    }
 
     public unsafe void RenderFrame(IntPtr pixels, Size size, int stride)
     {

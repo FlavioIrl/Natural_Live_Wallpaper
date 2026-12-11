@@ -1,10 +1,71 @@
 [
   {
+    "id": "esquilos-aves",
+    "name": "Esquilos e pássaros",
+    "category": "Natureza",
+    "region": "Câmera de alimentação",
+    "description": "Esquilos-vermelhos e pequenos pássaros visitam uma área de alimentação.",
+    "cover": "Assets/dJVVcv9-ndg.jpg",
+    "url": "https://www.youtube.com/watch?v=dJVVcv9-ndg",
+    "displayPrimary": "Esquilos e pássaros",
+    "displaySecondary": "Vista do comedouro"
+  },
+  {
+    "id": "aves-na-neve",
+    "name": "Pássaros na neve",
+    "category": "Natureza",
+    "region": "Câmera de alimentação",
+    "description": "Pássaros visitam um comedouro cercado de neve.",
+    "cover": "Assets/QaGCkKIPAZU.jpg",
+    "url": "https://www.youtube.com/watch?v=QaGCkKIPAZU",
+    "displayPrimary": "Pássaros na neve",
+    "displaySecondary": "Vista do comedouro"
+  },
+  {
+    "id": "deserto-namibe",
+    "name": "Deserto da Namíbia",
+    "category": "Natureza",
+    "region": "Namíbia",
+    "description": "Vista da paisagem do deserto do Namibe, na Namíbia.",
+    "cover": "Assets/ydYDqZQpim8.jpg",
+    "url": "https://www.youtube.com/watch?v=ydYDqZQpim8",
+    "displayPrimary": "Deserto da Namíbia",
+    "displaySecondary": "Namíbia"
+  },
+  {
+    "id": "aguias-big-bear-ninho",
+    "name": "Águias-carecas · ninho",
+    "category": "Natureza",
+    "region": "Big Bear, Califórnia",
+    "description": "Vista aproximada do ninho das águias-carecas de Big Bear, na Califórnia.",
+    "cover": "Assets/B4-L2nfGcuE.jpg",
+    "url": "https://www.youtube.com/watch?v=B4-L2nfGcuE",
+    "latitude": 34.2439,
+    "longitude": -116.9114,
+    "timeZone": "America/Los_Angeles",
+    "displayPrimary": "Big Bear",
+    "displaySecondary": "Ninho das águias · Califórnia"
+  },
+  {
+    "id": "aguias-big-bear-panoramica",
+    "name": "Águias-carecas · vista ampla",
+    "category": "Natureza",
+    "region": "Big Bear, Califórnia",
+    "description": "Vista ampla da área ao redor do ninho das águias-carecas de Big Bear.",
+    "cover": "Assets/41eq4VzCYc4.jpg",
+    "url": "https://www.youtube.com/watch?v=41eq4VzCYc4",
+    "latitude": 34.2439,
+    "longitude": -116.9114,
+    "timeZone": "America/Los_Angeles",
+    "displayPrimary": "Big Bear",
+    "displaySecondary": "Vista ampla · Califórnia"
+  },
+  {
     "id": "aquario-desempenho",
     "name": "Aquário 4K",
     "category": "Desempenho",
     "region": "Aquário",
-    "description": "Live de referência para comparar a fluidez do wallpaper. Passe o mouse sobre a resolução para ver o desempenho.",
+    "description": "Peixes, águas-vivas e corais em uma transmissão de referência para medir a fluidez do wallpaper.",
     "cover": "Assets/xCLTpcx9aO8.jpg",
     "url": "https://www.youtube.com/watch?v=xCLTpcx9aO8"
   },
@@ -16,11 +77,13 @@
     "longitude": 24.9384,
     "timeZone": "Europe/Helsinki",
     "name": "Helsinque, Finlândia",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Europa",
-    "description": "Caminhada em 4K pelas ruas de Helsinque durante uma forte nevasca. Gravação exibida em transmissão contínua 24 horas por dia.",
+    "description": "Caminhada gravada pelas ruas de Helsinque durante uma nevasca.",
     "cover": "Assets/5IhfihvDI6A.jpg",
-    "url": "https://www.youtube.com/watch?v=5IhfihvDI6A"
+    "url": "https://www.youtube.com/watch?v=5IhfihvDI6A",
+    "displayPrimary": "Helsinque",
+    "displaySecondary": "Finlândia"
   },
   {
     "id": "strawberry-california",
@@ -31,9 +94,11 @@
     "name": "Strawberry, Califórnia",
     "category": "Montanhas",
     "region": "América do Norte",
-    "description": "Webcam ao vivo da loja Strawberry General Store, na rodovia 108, na Sierra Nevada, Estados Unidos.",
+    "description": "Vista da loja Strawberry General Store, na rodovia 108, na Sierra Nevada.",
     "cover": "Assets/q6qjQWJETVY.jpg",
-    "url": "https://www.youtube.com/watch?v=q6qjQWJETVY"
+    "url": "https://www.youtube.com/watch?v=q6qjQWJETVY",
+    "displayPrimary": "Califórnia",
+    "displaySecondary": "Strawberry · Sierra Nevada"
   },
   {
     "id": "toquio-kabukicho",
@@ -41,11 +106,13 @@
     "longitude": 139.702,
     "timeZone": "Asia/Tokyo",
     "name": "Kabukichō, Tóquio, Japão",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Japão",
-    "description": "Câmera ao vivo de Kabukichō, no distrito de Shinjuku, em Tóquio.",
+    "description": "Vista das ruas de Kabukichō, no distrito de Shinjuku, em Tóquio.",
     "cover": "Assets/gFRtAAmiFbE.jpg",
-    "url": "https://www.youtube.com/watch?v=gFRtAAmiFbE"
+    "url": "https://www.youtube.com/watch?v=gFRtAAmiFbE",
+    "displayPrimary": "Tóquio",
+    "displaySecondary": "Kabukichō · Shinjuku"
   },
   {
     "id": "toquio-shibuya",
@@ -53,11 +120,13 @@
     "longitude": 139.7005,
     "timeZone": "Asia/Tokyo",
     "name": "Cruzamento de Shibuya, Tóquio, Japão",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Japão",
-    "description": "Câmera ao vivo do cruzamento de pedestres de Shibuya, em Tóquio.",
+    "description": "Vista do cruzamento de pedestres de Shibuya, em Tóquio.",
     "cover": "Assets/dfVK7ld38Ys.jpg",
-    "url": "https://www.youtube.com/watch?v=dfVK7ld38Ys"
+    "url": "https://www.youtube.com/watch?v=dfVK7ld38Ys",
+    "displayPrimary": "Tóquio",
+    "displaySecondary": "Cruzamento de Shibuya"
   },
   {
     "id": "la-plata-missouri",
@@ -65,11 +134,13 @@
     "longitude": -92.49,
     "timeZone": "America/Chicago",
     "name": "La Plata, Missouri",
-    "category": "Ferrovias",
+    "category": "Trens",
     "region": "América do Norte",
-    "description": "Câmera ferroviária ao vivo com vista fixa para leste, em La Plata, Missouri, Estados Unidos.",
+    "description": "Vista fixa da ferrovia de La Plata, voltada para leste.",
     "cover": "Assets/X-ir2KfXMX0.jpg",
-    "url": "https://www.youtube.com/watch?v=X-ir2KfXMX0"
+    "url": "https://www.youtube.com/watch?v=X-ir2KfXMX0",
+    "displayPrimary": "La Plata",
+    "displaySecondary": "Missouri · Estados Unidos"
   },
   {
     "id": "los-angeles-venice-beach",
@@ -79,20 +150,24 @@
     "name": "Venice Beach, Los Angeles",
     "category": "Praias",
     "region": "América do Norte",
-    "description": "Vista ao vivo de Venice Beach a partir do Venice V Hotel, em Los Angeles, Califórnia.",
+    "description": "Vista de Venice Beach a partir do hotel Venice V, em Los Angeles.",
     "cover": "Assets/EO_1LWqsCNE.jpg",
-    "url": "https://www.youtube.com/watch?v=EO_1LWqsCNE"
+    "url": "https://www.youtube.com/watch?v=EO_1LWqsCNE",
+    "displayPrimary": "Los Angeles",
+    "displaySecondary": "Venice Beach · Califórnia"
   },
   {
     "id": "finlandia-multicameras",
     "snowDestination": true,
     "timeZone": "Europe/Helsinki",
-    "name": "Finlândia ao vivo",
+    "name": "Paisagens da Finlândia",
     "category": "Multicâmeras",
     "region": "Finlândia",
-    "description": "Circuito 24 horas com câmeras de diferentes lugares da Finlândia.",
+    "description": "Seleção de câmeras de diferentes regiões da Finlândia.",
     "cover": "Assets/Ss4UMyrvNYM.jpg",
-    "url": "https://www.youtube.com/watch?v=Ss4UMyrvNYM"
+    "url": "https://www.youtube.com/watch?v=Ss4UMyrvNYM",
+    "displayPrimary": "Finlândia",
+    "displaySecondary": "Várias câmeras"
   },
   {
     "id": "cataratas-niagara",
@@ -105,7 +180,9 @@
     "region": "Canadá e Estados Unidos",
     "description": "Vista das Cataratas do Niágara, na fronteira entre o Canadá e os Estados Unidos.",
     "cover": "Assets/7gBzLGlJnwk.jpg",
-    "url": "https://www.youtube.com/watch?v=7gBzLGlJnwk"
+    "url": "https://www.youtube.com/watch?v=7gBzLGlJnwk",
+    "displayPrimary": "Cataratas do Niágara",
+    "displaySecondary": "Canadá · Estados Unidos"
   },
   {
     "id": "porto-sydney",
@@ -115,9 +192,11 @@
     "name": "Porto de Sydney, Austrália",
     "category": "Portos",
     "region": "Austrália",
-    "description": "Vista do Porto de Sydney em transmissão contínua do canal WebcamSydney.",
+    "description": "Vista da baía e do movimento de embarcações no Porto de Sydney.",
     "cover": "Assets/5uZa3-RMFos.jpg",
-    "url": "https://www.youtube.com/watch?v=5uZa3-RMFos"
+    "url": "https://www.youtube.com/watch?v=5uZa3-RMFos",
+    "displayPrimary": "Sydney",
+    "displaySecondary": "Porto · Austrália"
   },
   {
     "id": "mammoth-mountain-main-lodge",
@@ -128,9 +207,11 @@
     "name": "Mammoth Mountain, Califórnia",
     "category": "Montanhas",
     "region": "Estados Unidos",
-    "description": "Câmera Woolly na área do Main Lodge da estação de esqui Mammoth Mountain.",
+    "description": "Vista da área do Main Lodge, na estação de esqui Mammoth Mountain.",
     "cover": "Assets/AXyxIFY3JaA.jpg",
-    "url": "https://www.youtube.com/watch?v=AXyxIFY3JaA"
+    "url": "https://www.youtube.com/watch?v=AXyxIFY3JaA",
+    "displayPrimary": "Mammoth Mountain",
+    "displaySecondary": "Califórnia"
   },
   {
     "id": "canmore-ha-ling",
@@ -141,9 +222,11 @@
     "name": "Pico Ha Ling, Canmore",
     "category": "Montanhas",
     "region": "Canadá",
-    "description": "Vista do pico Ha Ling a partir do Drake Pub and Inn, em Canmore, Alberta.",
+    "description": "Vista do pico Ha Ling a partir do Drake Pub and Inn, em Canmore.",
     "cover": "Assets/RdRmXqnBZ-c.jpg",
-    "url": "https://www.youtube.com/watch?v=RdRmXqnBZ-c"
+    "url": "https://www.youtube.com/watch?v=RdRmXqnBZ-c",
+    "displayPrimary": "Canmore",
+    "displaySecondary": "Pico Ha Ling · Alberta"
   },
   {
     "id": "white-rock-pier",
@@ -154,9 +237,11 @@
     "name": "Píer de White Rock",
     "category": "Portos",
     "region": "Canadá",
-    "description": "Câmera do píer de White Rock, no litoral da Colúmbia Britânica.",
+    "description": "Vista do píer de White Rock, no litoral da Colúmbia Britânica.",
     "cover": "Assets/4MK3E9EWDSY.jpg",
-    "url": "https://www.youtube.com/watch?v=4MK3E9EWDSY"
+    "url": "https://www.youtube.com/watch?v=4MK3E9EWDSY",
+    "displayPrimary": "White Rock",
+    "displaySecondary": "Píer · Colúmbia Britânica"
   },
   {
     "id": "whitehorse-aurora",
@@ -167,9 +252,11 @@
     "name": "Aurora boreal em Whitehorse, Yukon",
     "category": "Natureza",
     "region": "Canadá",
-    "description": "Câmera voltada para o céu no Kaleido Lodge, perto de Whitehorse. A aurora pode aparecer quando as condições favorecem.",
+    "description": "Vista do céu perto de Whitehorse, onde a aurora boreal pode aparecer.",
     "cover": "Assets/1Pt3B4tqHF0.jpg",
-    "url": "https://www.youtube.com/watch?v=1Pt3B4tqHF0"
+    "url": "https://www.youtube.com/watch?v=1Pt3B4tqHF0",
+    "displayPrimary": "Whitehorse",
+    "displaySecondary": "Yukon · Aurora boreal"
   },
   {
     "id": "las-vegas-aeroporto",
@@ -179,9 +266,11 @@
     "name": "Aeroporto de Las Vegas, Nevada",
     "category": "Aviação",
     "region": "Estados Unidos",
-    "description": "Vista das pistas 26R e 26L no Aeroporto Internacional Harry Reid, em Las Vegas.",
+    "description": "Vista das pistas 26R e 26L do Aeroporto Internacional Harry Reid, em Las Vegas.",
     "cover": "Assets/V7_orOtu-oo.jpg",
-    "url": "https://www.youtube.com/watch?v=V7_orOtu-oo"
+    "url": "https://www.youtube.com/watch?v=V7_orOtu-oo",
+    "displayPrimary": "Las Vegas",
+    "displaySecondary": "Aeroporto · Nevada"
   },
   {
     "id": "porto-vancouver",
@@ -192,9 +281,11 @@
     "name": "Porto de Vancouver",
     "category": "Portos",
     "region": "Canadá",
-    "description": "Vista do porto e da linha do horizonte de Vancouver, com movimento de embarcações e hidroaviões.",
+    "description": "Vista do porto e dos edifícios de Vancouver, com embarcações e hidroaviões.",
     "cover": "Assets/GHEmhcWjiTE.jpg",
-    "url": "https://www.youtube.com/watch?v=GHEmhcWjiTE"
+    "url": "https://www.youtube.com/watch?v=GHEmhcWjiTE",
+    "displayPrimary": "Vancouver",
+    "displaySecondary": "Porto"
   },
   {
     "id": "hyland-hills-bloomington",
@@ -205,9 +296,11 @@
     "name": "Hyland Hills, Bloomington",
     "category": "Montanhas",
     "region": "Estados Unidos",
-    "description": "Câmera de neve da área de esqui Hyland Hills, em Bloomington, Minnesota.",
+    "description": "Vista das pistas de esqui de Hyland Hills, em Bloomington.",
     "cover": "Assets/h1oeDxnOebM.jpg",
-    "url": "https://www.youtube.com/watch?v=h1oeDxnOebM"
+    "url": "https://www.youtube.com/watch?v=h1oeDxnOebM",
+    "displayPrimary": "Bloomington",
+    "displaySecondary": "Hyland Hills · Minnesota"
   },
   {
     "id": "palisades-tahoe",
@@ -218,9 +311,11 @@
     "name": "Palisades Tahoe, Califórnia",
     "category": "Montanhas",
     "region": "Estados Unidos",
-    "description": "Vista das pistas de esqui e montanhas da estação Palisades Tahoe, na região do Lago Tahoe.",
+    "description": "Vista das pistas de esqui e das montanhas da região do Lago Tahoe.",
     "cover": "Assets/8HOmVCLZszY.jpg",
-    "url": "https://www.youtube.com/watch?v=8HOmVCLZszY"
+    "url": "https://www.youtube.com/watch?v=8HOmVCLZszY",
+    "displayPrimary": "Lago Tahoe",
+    "displaySecondary": "Palisades Tahoe · Califórnia"
   },
   {
     "id": "nova-orleans-rua",
@@ -228,20 +323,24 @@
     "longitude": -90.066,
     "timeZone": "America/Chicago",
     "name": "Vista de rua, Nova Orleans",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Estados Unidos",
-    "description": "Câmera de rua da EarthCam em Nova Orleans, Louisiana.",
+    "description": "Vista de uma rua em Nova Orleans, captada pela EarthCam.",
     "cover": "Assets/xqdukYhcGEU.jpg",
-    "url": "https://www.youtube.com/watch?v=xqdukYhcGEU"
+    "url": "https://www.youtube.com/watch?v=xqdukYhcGEU",
+    "displayPrimary": "Nova Orleans",
+    "displaySecondary": "Vista de rua · Louisiana"
   },
   {
     "id": "surfline-praias",
     "name": "Câmeras de surfe, Surfline TV",
     "category": "Praias",
     "region": "Vários locais",
-    "description": "Transmissão contínua que alterna entre câmeras de praias e pontos de surfe.",
+    "description": "Seleção de câmeras de praias e pontos de surfe.",
     "cover": "Assets/hm9iAviOZ20.jpg",
-    "url": "https://www.youtube.com/watch?v=hm9iAviOZ20"
+    "url": "https://www.youtube.com/watch?v=hm9iAviOZ20",
+    "displayPrimary": "Praias ao vivo",
+    "displaySecondary": "Surfline TV"
   },
   {
     "id": "lech-schmelzhof",
@@ -252,9 +351,11 @@
     "name": "Schmelzhof, Lech am Arlberg",
     "category": "Montanhas",
     "region": "Europa",
-    "description": "Vista do monte Schlegelkopf a partir do Schmelzhof, a 1.440 m de altitude em Lech, na Áustria. Câmera: Foto-Webcam.eu (www.foto-webcam.eu/webcam/schmelzhof/).",
+    "description": "Vista do monte Schlegelkopf a partir do Schmelzhof, em Lech.",
     "cover": "Assets/lech-schmelzhof.jpg",
-    "url": "https://www.foto-webcam.eu/webcam/schmelzhof/live/master.m3u8"
+    "url": "https://www.foto-webcam.eu/webcam/schmelzhof/live/master.m3u8",
+    "displayPrimary": "Lech am Arlberg",
+    "displaySecondary": "Schmelzhof · Áustria"
   },
   {
     "id": "cracovia-ponte-pilsudski",
@@ -263,11 +364,13 @@
     "longitude": 19.9464,
     "timeZone": "Europe/Warsaw",
     "name": "Ponte Piłsudski, Cracóvia",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Europa",
-    "description": "Vista ao vivo do rio Vístula e da ponte Józef Piłsudski em Cracóvia, Polônia. Câmera da WebCamera.pl.",
+    "description": "Vista do rio Vístula e da ponte Józef Piłsudski, em Cracóvia.",
     "cover": "Assets/cracovia-ponte-pilsudski.jpg",
-    "url": "https://hoktastream3.webcamera.pl/krakowkladka_cam_a51738/krakowkladka_cam_a51738.stream/playlist.m3u8"
+    "url": "https://hoktastream3.webcamera.pl/krakowkladka_cam_a51738/krakowkladka_cam_a51738.stream/playlist.m3u8",
+    "displayPrimary": "Cracóvia",
+    "displaySecondary": "Ponte Piłsudski · Polônia"
   },
   {
     "id": "cracovia-praca-todos-os-santos",
@@ -276,10 +379,400 @@
     "longitude": 19.9369,
     "timeZone": "Europe/Warsaw",
     "name": "Praça de Todos os Santos, Cracóvia",
-    "category": "Cidades",
+    "category": "Urbano",
     "region": "Europa",
-    "description": "Vista ao vivo da praça Plac Wszystkich Świętych, no centro histórico de Cracóvia, Polônia. Câmera da WebCamera.pl.",
+    "description": "Vista da Praça de Todos os Santos, no centro histórico de Cracóvia.",
     "cover": "Assets/cracovia-praca-todos-os-santos.jpg",
-    "url": "https://hoktastream3.webcamera.pl/krakow_cam_6f3258/krakow_cam_6f3258.stream/playlist.m3u8"
+    "url": "https://hoktastream3.webcamera.pl/krakow_cam_6f3258/krakow_cam_6f3258.stream/playlist.m3u8",
+    "displayPrimary": "Cracóvia",
+    "displaySecondary": "Praça de Todos os Santos · Polônia"
+  },
+  {
+    "id": "bonde-vista-da-cabine",
+    "name": "Bonde · vista da cabine",
+    "category": "Trens",
+    "region": "Percursos de bonde",
+    "description": "Percursos vistos da cabine do condutor de um bonde.",
+    "cover": "Assets/HpgnXXHsmfE.jpg",
+    "url": "https://www.youtube.com/watch?v=HpgnXXHsmfE",
+    "displayPrimary": "Bonde",
+    "displaySecondary": "Vista da cabine"
+  },
+  {
+    "id": "trem-san-juan-capistrano",
+    "name": "Trens em San Juan Capistrano",
+    "category": "Trens",
+    "region": "Estados Unidos",
+    "description": "Câmera móvel acompanha a passagem de trens em San Juan Capistrano.",
+    "cover": "Assets/-g1qAvXyIyQ.jpg",
+    "url": "https://www.youtube.com/watch?v=-g1qAvXyIyQ",
+    "displayPrimary": "San Juan Capistrano",
+    "displaySecondary": "Ferrovia · Califórnia",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "trem-thomasville",
+    "name": "Trens em Thomasville",
+    "category": "Trens",
+    "region": "Estados Unidos",
+    "description": "Vista fixa voltada para o sul acompanha a passagem de trens em Thomasville.",
+    "cover": "Assets/JPdUQtZcuk8.jpg",
+    "url": "https://www.youtube.com/watch?v=JPdUQtZcuk8",
+    "displayPrimary": "Thomasville",
+    "displaySecondary": "Ferrovia · Carolina do Norte",
+    "timeZone": "America/New_York"
+  },
+  {
+    "id": "iss-terra-em-orbita",
+    "name": "Terra vista da ISS",
+    "category": "Espaço",
+    "region": "Órbita terrestre",
+    "description": "Imagens da Terra vistas da Estação Espacial Internacional.",
+    "cover": "Assets/4QJEibrt9B8.jpg",
+    "url": "https://www.youtube.com/watch?v=4QJEibrt9B8",
+    "displayPrimary": "Terra em órbita",
+    "displaySecondary": "Estação Espacial Internacional"
+  },
+  {
+    "id": "iss-caminhada-espacial",
+    "name": "Caminhada espacial na ISS",
+    "category": "Espaço",
+    "region": "Órbita terrestre",
+    "description": "Imagens gravadas por um astronauta durante uma caminhada espacial fora da ISS.",
+    "cover": "Assets/3F0XlKxaqbk.jpg",
+    "url": "https://www.youtube.com/watch?v=3F0XlKxaqbk",
+    "displayPrimary": "Caminhada espacial",
+    "displaySecondary": "Estação Espacial Internacional"
+  },
+  {
+    "id": "coruja-buraqueira-oregon",
+    "name": "Coruja-buraqueira no Oregon",
+    "category": "Natureza",
+    "region": "Estados Unidos",
+    "description": "Câmera acompanha o ninho de corujas-buraqueiras no Oregon.",
+    "cover": "Assets/ZGAf77sGw6Q.jpg",
+    "url": "https://www.youtube.com/watch?v=ZGAf77sGw6Q",
+    "displayPrimary": "Oregon",
+    "displaySecondary": "Ninho de corujas-buraqueiras",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "esquilos-passaros-alimentador",
+    "name": "Esquilos e pássaros no comedouro",
+    "category": "Natureza",
+    "region": "Câmera de alimentação",
+    "description": "Esquilos e pássaros visitam o comedouro ao longo da transmissão.",
+    "cover": "Assets/UEyEs8AE1ss.jpg",
+    "url": "https://www.youtube.com/watch?v=UEyEs8AE1ss",
+    "displayPrimary": "Esquilos e pássaros",
+    "displaySecondary": "Vista do comedouro"
+  },
+  {
+    "id": "vulcao-kilauea",
+    "name": "Vulcão Kīlauea",
+    "category": "Natureza",
+    "region": "Havaí, Estados Unidos",
+    "description": "Vista do lado oeste da cratera Halemaʻumaʻu, no vulcão Kīlauea.",
+    "cover": "Assets/HggWKlZv9yk.jpg",
+    "url": "https://www.youtube.com/watch?v=HggWKlZv9yk",
+    "displayPrimary": "Kīlauea",
+    "displaySecondary": "Cratera Halemaʻumaʻu · Havaí",
+    "timeZone": "Pacific/Honolulu"
+  },
+  {
+    "id": "los-angeles-skid-row-1",
+    "name": "Skid Row · câmera 1",
+    "category": "Urbano",
+    "region": "Estados Unidos",
+    "description": "Vista de rua no bairro de Skid Row, no centro de Los Angeles.",
+    "cover": "Assets/3aRsjJylNM8.jpg",
+    "url": "https://www.youtube.com/watch?v=3aRsjJylNM8",
+    "displayPrimary": "Los Angeles",
+    "displaySecondary": "Skid Row · câmera 1",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "trem-noruega-outono-inverno",
+    "name": "Trens da Noruega · vista da cabine",
+    "category": "Trens",
+    "region": "Noruega",
+    "description": "Seleção de viagens de trem pela Noruega no outono e no inverno, vistas da cabine.",
+    "cover": "Assets/j9yokDlpsIM.jpg",
+    "url": "https://www.youtube.com/watch?v=j9yokDlpsIM",
+    "displayPrimary": "Noruega",
+    "displaySecondary": "Viagens de trem"
+  },
+  {
+    "id": "los-angeles-skid-row-2",
+    "name": "Skid Row · Weingart Center",
+    "category": "Urbano",
+    "region": "Estados Unidos",
+    "description": "Vista de rua nas imediações do Weingart Center, em Skid Row.",
+    "cover": "Assets/s8R14oJzAjA.jpg",
+    "url": "https://www.youtube.com/watch?v=s8R14oJzAjA",
+    "displayPrimary": "Los Angeles",
+    "displaySecondary": "Skid Row · Weingart Center",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "seul-rio-han",
+    "name": "Rio Han, Seul",
+    "category": "Urbano",
+    "region": "Coreia do Sul",
+    "description": "Panorama do Rio Han, com pontes e edifícios de Seul ao fundo.",
+    "cover": "Assets/vk5BHoDxXf0.jpg",
+    "url": "https://www.youtube.com/watch?v=vk5BHoDxXf0",
+    "displayPrimary": "Seul",
+    "displaySecondary": "Rio Han · Coreia do Sul",
+    "timeZone": "Asia/Seoul"
+  },
+  {
+    "id": "bangkok-sukhumvit-soi-11",
+    "name": "Sukhumvit Soi 11, Bangkok",
+    "category": "Urbano",
+    "region": "Tailândia",
+    "description": "Vista da rua Sukhumvit Soi 11 a partir do restaurante El Gaucho, em Bangkok.",
+    "cover": "Assets/UemFRPrl1hk.jpg",
+    "url": "https://www.youtube.com/watch?v=UemFRPrl1hk",
+    "displayPrimary": "Bangkok",
+    "displaySecondary": "Sukhumvit Soi 11 · Tailândia",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "id": "ponte-san-francisco-oakland",
+    "name": "Ponte São Francisco–Oakland",
+    "category": "Urbano",
+    "region": "Estados Unidos",
+    "description": "Vista da ponte que liga São Francisco a Oakland, sobre a baía de São Francisco.",
+    "cover": "Assets/CXYr04BWvmc.jpg",
+    "url": "https://www.youtube.com/watch?v=CXYr04BWvmc",
+    "displayPrimary": "São Francisco",
+    "displaySecondary": "Ponte São Francisco–Oakland",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "crittervision-vida-selvagem",
+    "name": "Vida selvagem · CritterVision",
+    "category": "Natureza",
+    "region": "Câmera de fauna",
+    "description": "Câmera acompanha animais silvestres em uma área de alimentação.",
+    "cover": "Assets/0cn-Y3Mfx3g.jpg",
+    "url": "https://www.youtube.com/watch?v=0cn-Y3Mfx3g",
+    "displayPrimary": "Vida selvagem",
+    "displaySecondary": "CritterVision"
+  },
+  {
+    "id": "praia-koh-phangan",
+    "name": "Praia de Koh Phangan",
+    "category": "Praias",
+    "region": "Tailândia",
+    "description": "Vista da praia a partir da House of Sanskara, na ilha de Koh Phangan.",
+    "cover": "Assets/MW3fisTCXRQ.jpg",
+    "url": "https://www.youtube.com/watch?v=MW3fisTCXRQ",
+    "displayPrimary": "Koh Phangan",
+    "displaySecondary": "Praia · Tailândia",
+    "timeZone": "Asia/Bangkok"
+  },
+  {
+    "id": "falcoes-orange",
+    "name": "Falcões-peregrinos de Orange",
+    "category": "Natureza",
+    "region": "Austrália",
+    "description": "Câmera acompanha a caixa-ninho de falcões-peregrinos no campus da Universidade Charles Sturt.",
+    "cover": "Assets/gnF7_gRHHMQ.jpg",
+    "url": "https://www.youtube.com/watch?v=gnF7_gRHHMQ",
+    "displayPrimary": "Orange",
+    "displaySecondary": "Ninho de falcões · Austrália",
+    "timeZone": "Australia/Sydney"
+  },
+  {
+    "id": "veneza-ponte-guglie",
+    "name": "Ponte delle Guglie, Veneza",
+    "category": "Urbano",
+    "region": "Itália",
+    "description": "Vista da Ponte delle Guglie e do canal a partir do Hotel Leone Venezia.",
+    "cover": "Assets/mt7uE-n0YPI.jpg",
+    "url": "https://www.youtube.com/watch?v=mt7uE-n0YPI",
+    "displayPrimary": "Veneza",
+    "displaySecondary": "Ponte delle Guglie · Itália",
+    "timeZone": "Europe/Rome"
+  },
+  {
+    "id": "fauna-atol-midway",
+    "name": "Fauna do Atol de Midway",
+    "category": "Natureza",
+    "region": "Atol de Midway",
+    "description": "Câmera acompanha a fauna do refúgio de vida silvestre do Atol de Midway.",
+    "cover": "Assets/L3iKvwoXZ38.jpg",
+    "url": "https://www.youtube.com/watch?v=L3iKvwoXZ38",
+    "displayPrimary": "Atol de Midway",
+    "displaySecondary": "Refúgio de vida silvestre",
+    "timeZone": "Pacific/Midway"
+  },
+  {
+    "id": "jazzle-house",
+    "name": "Interior da Jazzle House",
+    "category": "Urbano",
+    "region": "Reino Unido",
+    "description": "Vista interna da Jazzle House, no Reino Unido.",
+    "cover": "Assets/IONwBYLZ15E.jpg",
+    "url": "https://www.youtube.com/watch?v=IONwBYLZ15E",
+    "displayPrimary": "Jazzle House",
+    "displaySecondary": "Vista interna · Reino Unido",
+    "timeZone": "Europe/London"
+  },
+  {
+    "id": "rovaniemi-vila-papai-noel",
+    "name": "Vila do Papai Noel, Rovaniemi",
+    "category": "Urbano",
+    "region": "Finlândia",
+    "description": "Vista da Vila do Papai Noel em Rovaniemi, na Lapônia finlandesa.",
+    "cover": "Assets/LfY3ThzoXlw.jpg",
+    "url": "https://www.youtube.com/watch?v=LfY3ThzoXlw",
+    "displayPrimary": "Rovaniemi",
+    "displaySecondary": "Vila do Papai Noel · Finlândia",
+    "timeZone": "Europe/Helsinki"
+  },
+  {
+    "id": "davao-borracharia",
+    "name": "Borracharia de Agdao, Davao",
+    "category": "Urbano",
+    "region": "Filipinas",
+    "description": "Vista do cotidiano de uma borracharia no bairro de Agdao, em Davao.",
+    "cover": "Assets/1rWzQP_ZYxc.jpg",
+    "url": "https://www.youtube.com/watch?v=1rWzQP_ZYxc",
+    "displayPrimary": "Davao",
+    "displaySecondary": "Borracharia de Agdao · Filipinas",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "id": "pacifica-mori-point",
+    "name": "Mori Point, Pacifica",
+    "category": "Natureza",
+    "region": "Estados Unidos",
+    "description": "Vista do litoral da Califórnia a partir de Mori Point, em Pacifica.",
+    "cover": "Assets/iQ7XJDXYSMo.jpg",
+    "url": "https://www.youtube.com/watch?v=iQ7XJDXYSMo",
+    "displayPrimary": "Pacifica",
+    "displaySecondary": "Mori Point · Califórnia",
+    "timeZone": "America/Los_Angeles"
+  },
+  {
+    "id": "davao-mercado-bankerohan",
+    "name": "Mercado de peixes de Bankerohan, Davao",
+    "category": "Urbano",
+    "region": "Filipinas",
+    "description": "Vista das bancas de peixe do mercado de Bankerohan, em Davao.",
+    "cover": "Assets/xOGUzy6CMAg.jpg",
+    "url": "https://www.youtube.com/watch?v=xOGUzy6CMAg",
+    "displayPrimary": "Davao",
+    "displaySecondary": "Mercado de Bankerohan · Filipinas",
+    "timeZone": "Asia/Manila"
+  },
+  {
+    "id": "nova-york-times-square-norte",
+    "name": "Times Square · vista norte",
+    "category": "Urbano",
+    "region": "Estados Unidos",
+    "description": "Vista voltada para o norte da Times Square, em Nova York.",
+    "cover": "Assets/ZxCeWQ3Lcig.jpg",
+    "url": "https://www.youtube.com/watch?v=ZxCeWQ3Lcig",
+    "displayPrimary": "Nova York",
+    "displaySecondary": "Times Square · vista norte",
+    "timeZone": "America/New_York"
+  },
+  {
+    "id": "siberia-inverno",
+    "name": "Inverno na Sibéria",
+    "category": "Multicâmeras",
+    "region": "Rússia",
+    "description": "Seleção de cenas captadas por câmeras durante o inverno na Sibéria.",
+    "cover": "Assets/tHf8xbUNlTU.jpg",
+    "url": "https://www.youtube.com/watch?v=tHf8xbUNlTU",
+    "displayPrimary": "Sibéria",
+    "displaySecondary": "Câmeras de inverno"
+  },
+  {
+    "id": "fauna-floresta-morten-hilmer",
+    "name": "Vida selvagem na floresta",
+    "category": "Natureza",
+    "region": "Câmera de fauna",
+    "description": "Câmera de Morten Hilmer acompanha animais silvestres na floresta.",
+    "cover": "Assets/F0GOOP82094.jpg",
+    "url": "https://www.youtube.com/watch?v=F0GOOP82094",
+    "displayPrimary": "Vida selvagem na floresta",
+    "displaySecondary": "Morten Hilmer"
+  },
+  {
+    "id": "trem-anchorage",
+    "name": "Trens em Anchorage",
+    "category": "Trens",
+    "region": "Estados Unidos",
+    "description": "Vista fixa da ferrovia de Anchorage, voltada para o norte.",
+    "cover": "Assets/WMSiw_Hyac8.jpg",
+    "url": "https://www.youtube.com/watch?v=WMSiw_Hyac8",
+    "displayPrimary": "Anchorage",
+    "displaySecondary": "Ferrovia · Alasca",
+    "timeZone": "America/Anchorage"
+  },
+  {
+    "id": "trem-revelstoke",
+    "name": "Trens em Revelstoke",
+    "category": "Trens",
+    "region": "Canadá",
+    "description": "Câmera móvel acompanha a passagem de trens em Revelstoke.",
+    "cover": "Assets/fIMbMz2P7Bs.jpg",
+    "url": "https://www.youtube.com/watch?v=fIMbMz2P7Bs",
+    "displayPrimary": "Revelstoke",
+    "displaySecondary": "Ferrovia · Colúmbia Britânica",
+    "timeZone": "America/Vancouver"
+  },
+  {
+    "id": "trem-flagstaff",
+    "name": "Trens em Flagstaff",
+    "category": "Trens",
+    "region": "Estados Unidos",
+    "description": "Câmera móvel acompanha a passagem de trens em Flagstaff.",
+    "cover": "Assets/7xdHH9KMSVk.jpg",
+    "url": "https://www.youtube.com/watch?v=7xdHH9KMSVk",
+    "displayPrimary": "Flagstaff",
+    "displaySecondary": "Ferrovia · Arizona",
+    "timeZone": "America/Phoenix"
+  },
+  {
+    "id": "trem-la-grange",
+    "name": "Trens na rua em La Grange",
+    "category": "Trens",
+    "region": "Estados Unidos",
+    "description": "Câmera acompanha os trens que passam pela rua em La Grange, no Kentucky.",
+    "cover": "Assets/9SLt3AT0rXk.jpg",
+    "url": "https://www.youtube.com/watch?v=9SLt3AT0rXk",
+    "displayPrimary": "La Grange",
+    "displaySecondary": "Trilhos na rua · Kentucky",
+    "timeZone": "America/New_York"
+  },
+  {
+    "id": "toquio-ruas-multicameras",
+    "name": "Ruas de Tóquio",
+    "category": "Urbano",
+    "region": "Japão",
+    "description": "Seleção de câmeras de rua em bairros como Shinjuku, Shibuya e Ikebukuro.",
+    "cover": "Assets/L6wO1-U2RTY.jpg",
+    "url": "https://www.youtube.com/watch?v=L6wO1-U2RTY",
+    "displayPrimary": "Tóquio",
+    "displaySecondary": "Shinjuku, Shibuya e Ikebukuro",
+    "timeZone": "Asia/Tokyo"
+  },
+  {
+    "id": "dublin-earthcam",
+    "name": "Dublin, Irlanda",
+    "category": "Urbano",
+    "region": "Irlanda",
+    "description": "Vista urbana de Dublin, transmitida pela EarthCam.",
+    "cover": "Assets/3nyPER2kzqk.jpg",
+    "url": "https://www.youtube.com/watch?v=3nyPER2kzqk",
+    "displayPrimary": "Dublin",
+    "displaySecondary": "Vista urbana · Irlanda",
+    "timeZone": "Europe/Dublin"
   }
 ]
