@@ -10,6 +10,14 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
 
     [JsonIgnore] public string Availability { get; private set; } = "Ainda não testada";
     [JsonIgnore] public bool CanRetry { get; private set; }
+    [JsonIgnore] public bool? IsOnline { get; private set; }
+
+    internal void SetOnline(bool online)
+    {
+        if (IsOnline == online) return;
+        IsOnline = online;
+        PropertyChanged?.Invoke(this, new(nameof(IsOnline)));
+    }
 
     internal void SetAvailability(string message, bool failed = false)
     {
@@ -87,6 +95,9 @@ public static class Program
             activationEvent.Set();
             return;
         }
+
+        if (System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "yt-dlp.exe")))
+            Environment.SetEnvironmentVariable("PATH", AppContext.BaseDirectory + ";" + Environment.GetEnvironmentVariable("PATH"));
 
         var app = new System.Windows.Application
         {

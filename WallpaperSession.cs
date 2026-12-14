@@ -40,6 +40,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     public bool IsSuspended { get; private set; }
 
     public bool HasTimedOut => _loadDeadline is { } deadline && DateTimeOffset.UtcNow >= deadline;
+    public bool IsBuffering => !IsSuspended && _player?.IsBuffering == true;
 
     public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality, PlaybackPauseMode mode)
     {
@@ -87,7 +88,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             long gap = Math.Max(_longestGap, now - _lastRenderTime);
             string output = _d3d11 is null ? "Renderização por software" : "Direct3D 11";
             string decoder = player.HardwareDecoder is { } hardware and not "no" ? hardware : "software";
-            PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}";
+            double fps = player.SourceFps;
+            string sourceFps = fps > 0 ? $"\nFonte: {fps:0.##} FPS" : "";
+            PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados{sourceFps}\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}";
             _longestGap = 0;
             _sampleFrames = 0;
             _sampleStart = now;

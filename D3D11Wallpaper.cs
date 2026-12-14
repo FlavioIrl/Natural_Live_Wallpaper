@@ -184,7 +184,10 @@ internal sealed class D3D11Wallpaper : IDisposable
             context.RSSetViewport(0, 0, size.Width, size.Height);
             context.OMSetRenderTargets(_target);
             context.Draw(3, 0);
-            _swapChain.Present(0, PresentFlags.None).CheckError();
+            // A busy monitor can skip this presentation without blocking the others.
+            var result = _swapChain.Present(0, PresentFlags.DoNotWait);
+            if (result == Vortice.DXGI.ResultCode.WasStillDrawing) return;
+            result.CheckError();
             _window.ShowVideoSurface(true);
         }
 

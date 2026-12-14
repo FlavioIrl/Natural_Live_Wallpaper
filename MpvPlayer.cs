@@ -108,6 +108,9 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("demuxer-max-bytes", "67108864");
             SetOption("demuxer-max-back-bytes", "8388608");
             SetOption("cache-secs", "20");
+            SetOption("cache-pause", "yes");
+            SetOption("cache-pause-initial", "yes");
+            SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
             int target = quality switch
             {
@@ -116,6 +119,7 @@ internal sealed class MpvPlayer : IDisposable
                 _ => Math.Clamp(displayHeight, 1080, 2160)
             };
             SetOption("ytdl-format", FormattableString.Invariant($"bv*[height<={target}]/wv*"));
+            SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
             SetOption("script-opts", "ytdl_hook-all_formats=no");
             // vf só existe quando a estabilização está ligada
             if (stabilize)
@@ -203,6 +207,9 @@ internal sealed class MpvPlayer : IDisposable
     public bool HasFrameUpdate() => (mpv_render_context_update(_renderer) & 1) != 0;
 
     public string? HardwareDecoder => GetProperty("hwdec-current");
+    public bool IsBuffering => GetProperty("paused-for-cache") == "yes";
+    public double SourceFps => double.TryParse(GetProperty("container-fps"),
+        System.Globalization.CultureInfo.InvariantCulture, out double fps) ? fps : 0;
 
     public unsafe void RenderTexture(IntPtr texture)
     {

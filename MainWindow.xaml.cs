@@ -47,7 +47,8 @@ public partial class MainWindow : Window
     private enum WeatherPlaylist { Snow, RainOrClouds }
     private WeatherPlaylist? _browsedPlaylist;
     private WeatherPlaylist? _activePlaylist;
-    private readonly Dictionary<CatalogItem, DateTimeOffset> _playlistRetryAfter = [];
+    private readonly Dictionary<CatalogItem, DateTimeOffset> _retryAfter = [];
+    private string? _recoveryCategory;
     private DateTimeOffset _nextPlaylistChange;
 
     private sealed record CategoryTile(string Name, WeatherPlaylist? Playlist = null)
@@ -107,6 +108,7 @@ public partial class MainWindow : Window
             _categoryTiles = _items.GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(group => group.Key, StringComparer.Create(Portuguese, ignoreCase: true))
                 .Select(group => new CategoryTile(group.Key))
+                .Append(new CategoryTile(OfflineCategory))
                 .ToArray();
             CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name).Prepend("Todas").ToArray();
             CategoryCombo.SelectedIndex = 0;
@@ -184,7 +186,7 @@ public partial class MainWindow : Window
         _filteredItems = favoritesOnly
             ? _items.Where(item => _favorites.Contains(item.Id)).ToArray()
             : _items.Where(item =>
-            (category is null or "Todas" || string.Equals(item.Category, category, StringComparison.OrdinalIgnoreCase))
+            (category is null or "Todas" ? item.IsOnline != false : CategoryFor(item) == category)
             && MatchesWeather(item)
             && (_browsedPlaylist is not { } playlistFilter || MatchesPlaylist(item, playlistFilter))
             && CultureInfo.CurrentCulture.CompareInfo.IndexOf(
@@ -221,7 +223,7 @@ public partial class MainWindow : Window
         _ => true
     };
 
-    private bool MatchesPlaylist(CatalogItem item, WeatherPlaylist playlist) => playlist switch
+    private bool MatchesPlaylist(CatalogItem item, WeatherPlaylist playlist) => item.IsOnline != false && playlist switch
     {
         WeatherPlaylist.Snow => item.SnowDestination || IsSnowyLandscape(item),
         WeatherPlaylist.RainOrClouds => !item.SnowDestination && !IsSnowyLandscape(item) && WeatherFor(item)?.IsRainyOrCloudy == true,
@@ -248,6 +250,8 @@ public partial class MainWindow : Window
             RestoreFromTray();
 
         var now = DateTimeOffset.UtcNow;
+        if (now >= _nextStatusCheck)
+            _ = RefreshStreamStatusAsync();
         if (now >= _nextClockRefresh)
         {
             _nextClockRefresh = now + ClockRefreshInterval;
@@ -260,6 +264,7 @@ public partial class MainWindow : Window
         if (_wallpaperItem is { } playing && _wallpaper is { } session && !playing.CanRetry)
         {
             if (session.IsSuspended) playing.SetAvailability("Pausada para economizar recursos");
+            else if (session.IsBuffering) playing.SetAvailability("Carregando vídeo para continuar…");
             else if (videoResolution is not null) playing.SetAvailability("Em reprodução");
             else playing.SetAvailability("Conectando…");
         }
@@ -424,7 +429,7 @@ public partial class MainWindow : Window
             .Select(section =>
             {
                 var lives = _items.Where(item => section.Playlist is { } playlist
-                        ? MatchesPlaylist(item, playlist) : section.Name == item.Category)
+                        ? MatchesPlaylist(item, playlist) : section.Name == CategoryFor(item))
                     .Where(item => Contains(section.Name) || Contains(item.Name + " " + item.Region))
                     .ToArray();
                 return new { Section = section, Lives = lives,
@@ -542,14 +547,28 @@ public partial class MainWindow : Window
 
     private void UpdateManualWallpaper(string? videoResolution)
     {
+        if (_wallpaper is null && _recoveryCategory is not null)
+        {
+            TryCategoryReplacement();
+            return;
+        }
         if (_wallpaper is null || _wallpaper.IsSuspended || _wallpaperItem is not { } item)
             return;
 
         string? failure = _wallpaper.GetPlaybackFailure();
-        if (failure is not null || _wallpaper.HasTimedOut)
+        bool offline = item.IsOnline == false;
+        if (offline || failure is not null || _wallpaper.HasTimedOut)
         {
-            string reason = failure ?? "A transmissão demorou a responder.";
+            string reason = offline ? "Fora do ar" : failure ?? "A transmissão demorou a responder.";
             item.SetAvailability(reason, true);
+            if (_wallpaperReady || offline || _recoveryCategory is not null || _requestedLiveId == item.Id)
+            {
+                _recoveryCategory = item.Category;
+                _retryAfter[item] = DateTimeOffset.UtcNow.AddMinutes(2);
+                CloseWallpaper();
+                TryCategoryReplacement();
+                return;
+            }
             var previous = !_wallpaperReady && !_restoringWallpaper &&
                 _lastConfirmedWallpaper != _wallpaperSelection ? _lastConfirmedWallpaper : null;
             bool wasRestoring = _restoringWallpaper;
@@ -582,10 +601,34 @@ public partial class MainWindow : Window
 
         if (videoResolution is not null && !_wallpaperReady)
         {
+            _recoveryCategory = null;
             ConfirmWallpaper();
             StatusText.Text = _restoringWallpaper
                 ? $"{item.Name} restaurada"
                 : $"{item.Name} aplicada";
+        }
+    }
+
+    private void TryCategoryReplacement()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var next = _items.FirstOrDefault(item => item.Category == _recoveryCategory
+            && item.IsOnline != false && _retryAfter.GetValueOrDefault(item) <= now);
+        if (next is null)
+        {
+            StatusText.Text = $"Aguardando uma live disponível em {_recoveryCategory}.";
+            UpdatePlaybackControls();
+            return;
+        }
+        try
+        {
+            PlayWallpaper(next);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _retryAfter[next] = now.AddMinutes(2);
+            next.SetAvailability(ex.Message, true);
+            CloseWallpaper();
         }
     }
 
@@ -618,7 +661,8 @@ public partial class MainWindow : Window
     private void StopPlaylist()
     {
         _activePlaylist = null;
-        _playlistRetryAfter.Clear();
+        _recoveryCategory = null;
+        _retryAfter.Clear();
         UpdatePlaybackControls();
     }
 
@@ -634,7 +678,7 @@ public partial class MainWindow : Window
 
     private void UpdatePlaybackControls()
     {
-        bool active = _activePlaylist is not null || _wallpaper is not null || _requestedLiveId is not null;
+        bool active = _activePlaylist is not null || _wallpaper is not null || _requestedLiveId is not null || _recoveryCategory is not null;
         UpdatePlaybackAppearance();
         StopButton.IsEnabled = active;
         StopButton.Content = _activePlaylist is not null ? "Parar playlist" : "Parar wallpaper";
@@ -651,7 +695,8 @@ public partial class MainWindow : Window
         _requestedLiveId = null;
         SaveSession();
         _nextPlaylistChange = DateTimeOffset.MinValue;
-        _playlistRetryAfter.Clear();
+        _recoveryCategory = null;
+        _retryAfter.Clear();
         UpdatePlaybackControls();
         UpdatePlaylist();
     }
@@ -665,12 +710,12 @@ public partial class MainWindow : Window
         var current = _wallpaperItem;
         bool stillMatches = current is not null && MatchesPlaylist(current, playlist);
         string? failure = _wallpaper?.GetPlaybackFailure();
-        bool failed = failure is not null || _wallpaper?.HasTimedOut == true;
+        bool failed = failure is not null || _wallpaper?.HasTimedOut == true || (current is not null && current.IsOnline == false);
         if (failed) current?.SetAvailability(failure ?? "A transmissão demorou a responder.", true);
         if (!failed && _wallpaper?.GetVideoResolution() is not null)
             ConfirmWallpaper();
         if (failed && current is not null)
-            _playlistRetryAfter[current] = now.AddMinutes(2);
+            _retryAfter[current] = now.AddMinutes(2);
 
         if (!failed && current is not null && !_weatherAttempted && now < _nextPlaylistChange) return;
         if (stillMatches && !failed && now < _nextPlaylistChange)
@@ -678,8 +723,10 @@ public partial class MainWindow : Window
 
         int currentIndex = current is null ? -1 : _items.IndexOf(current);
         var next = _items.Skip(currentIndex + 1).Concat(_items.Take(currentIndex + 1))
-            .FirstOrDefault(item => item != current && MatchesPlaylist(item, playlist)
-                                    && _playlistRetryAfter.GetValueOrDefault(item) <= now);
+            .Where(item => item != current && MatchesPlaylist(item, playlist)
+                                && _retryAfter.GetValueOrDefault(item) <= now)
+            .OrderByDescending(item => failed && item.Category == current?.Category)
+            .FirstOrDefault();
         if (next is null)
         {
             if (stillMatches && !failed)
@@ -705,7 +752,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             next.SetAvailability(ex.Message, true);
-            _playlistRetryAfter[next] = now.AddMinutes(2);
+            _retryAfter[next] = now.AddMinutes(2);
             StatusText.Text = $"{PlaylistName(playlist)} · procurando outra câmera";
         }
     }
@@ -1046,6 +1093,7 @@ public partial class MainWindow : Window
         StopWallpaper();
         _clock.Stop();
         _weatherLifetime.Cancel();
+        _statusClient.Dispose();
         _weatherClient.Dispose();
         _weatherLifetime.Dispose();
         base.OnClosed(e);

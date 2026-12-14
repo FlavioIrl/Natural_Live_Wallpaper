@@ -1,5 +1,16 @@
 [
   {
+    "id": "dashducks",
+    "name": "DashDucks",
+    "category": "Natureza",
+    "region": "Câmera de patos",
+    "description": "Acompanhe os patos do canal DashDucks ao vivo.",
+    "cover": "Assets/dashducks.jpg",
+    "url": "https://www.twitch.tv/dashducks",
+    "displayPrimary": "DashDucks",
+    "displaySecondary": "Câmera de patos"
+  },
+  {
     "id": "esquilos-aves",
     "name": "Esquilos e pássaros",
     "category": "Natureza",

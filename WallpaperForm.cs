@@ -19,6 +19,7 @@ internal sealed class WallpaperForm : Form
 
     public Screen Monitor { get; }
     public IntPtr DesktopHost => _desktopHost;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool IsCovered
     {
         get => _isCovered;
@@ -100,6 +101,18 @@ internal sealed class WallpaperForm : Form
     }
 
     protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            const int WS_EX_TOOLWINDOW = 0x00000080;
+            const int WS_EX_APPWINDOW = 0x00040000;
+            var parameters = base.CreateParams;
+            parameters.ExStyle = (parameters.ExStyle & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW;
+            return parameters;
+        }
+    }
 
     internal IntPtr VideoHandle
     {
