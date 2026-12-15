@@ -36,7 +36,7 @@ internal sealed class D3D11Wallpaper : IDisposable
             _vertexShader = _device.CreateVertexShader(Compiler.Compile(Shader, "Vertex", "Wallpaper", "vs_5_0").Span);
             _pixelShader = _device.CreatePixelShader(Compiler.Compile(Shader, "Pixel", "Wallpaper", "ps_5_0").Span);
             _sampler = _device.CreateSamplerState(SamplerDescription.LinearClamp);
-            _constants = _device.CreateBuffer(48, BindFlags.ConstantBuffer);
+            _constants = _device.CreateBuffer(64, BindFlags.ConstantBuffer);
         }
         catch
         {
@@ -45,7 +45,8 @@ internal sealed class D3D11Wallpaper : IDisposable
         }
     }
 
-    public void Draw(MpvPlayer player, Size size, FrameColor color, IReadOnlyList<WallpaperForm> windows, bool ready)
+    public void Draw(MpvPlayer player, Size size, FrameColor color, IReadOnlyList<WallpaperForm> windows,
+        bool ready, bool smoothEdges)
     {
         // libmpv also uses this immediate context and expects unused stages to be at their defaults.
         _context.ClearState();
@@ -77,7 +78,7 @@ internal sealed class D3D11Wallpaper : IDisposable
                 output = new Output(_device, _factory, window);
                 _outputs.Add(window, output);
             }
-            output.Draw(_context, _constants, size, color);
+            output.Draw(_context, _constants, size, color, smoothEdges);
         }
     }
 
@@ -101,7 +102,7 @@ internal sealed class D3D11Wallpaper : IDisposable
         _device?.Dispose();
     }
 
-    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Clock);
+    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Clock, Vector4 Smoothing);
 
     private sealed class Output : IDisposable
     {
@@ -133,7 +134,8 @@ internal sealed class D3D11Wallpaper : IDisposable
             _swapChain = factory.CreateSwapChainForHwnd(device, window.VideoHandle, description);
         }
 
-        public void Draw(ID3D11DeviceContext context, ID3D11Buffer constants, Size source, FrameColor color)
+        public void Draw(ID3D11DeviceContext context, ID3D11Buffer constants, Size source, FrameColor color,
+            bool smoothEdges)
         {
             Size size = _window.ClientSize;
             if (size != _size)
@@ -177,7 +179,9 @@ internal sealed class D3D11Wallpaper : IDisposable
                 new Vector4(cropX, cropY, (1 - cropX) / 2, (1 - cropY) / 2),
                 new Vector4(1 + color.Contrast / 100f, 1 + color.Saturation / 100f, color.Brightness / 100f, 0),
                 clock is null ? Vector4.Zero : new Vector4((size.Width - clock.Width) / 2,
-                    (size.Height - clock.Height) / 2, clock.Width, clock.Height));
+                    (size.Height - clock.Height) / 2, clock.Width, clock.Height),
+                new Vector4(0.5f / source.Width, 0.5f / source.Height,
+                    smoothEdges ? Math.Clamp(scale - 1f, 0f, 1f) : 0f, 0f));
 
             context.UpdateSubresource(in settings, constants);
             context.PSSetShaderResource(1, _clockView!);
@@ -208,7 +212,9 @@ internal sealed class D3D11Wallpaper : IDisposable
             float4 crop;
             float4 color;
             float4 clockBounds;
+            float4 smoothing;
         };
+        static const float3 lumaWeights = float3(0.2126, 0.7152, 0.0722);
 
         struct VertexOutput {
             float4 position : SV_Position;
@@ -223,8 +229,23 @@ internal sealed class D3D11Wallpaper : IDisposable
         }
 
         float4 Pixel(VertexOutput input) : SV_Target {
-            float3 rgb = video.Sample(linearClamp, input.uv * crop.xy + crop.zw).rgb;
-            float luminance = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+            float2 uv = input.uv * crop.xy + crop.zw;
+            float3 rgb = video.Sample(linearClamp, uv).rgb;
+            [branch] if (smoothing.z > 0) {
+                float2 dx = float2(smoothing.x, 0);
+                float2 dy = float2(0, smoothing.y);
+                float3 left = video.SampleLevel(linearClamp, uv - dx, 0).rgb;
+                float3 right = video.SampleLevel(linearClamp, uv + dx, 0).rgb;
+                float3 top = video.SampleLevel(linearClamp, uv - dy, 0).rgb;
+                float3 bottom = video.SampleLevel(linearClamp, uv + dy, 0).rgb;
+                float xEdge = abs(dot(right - left, lumaWeights));
+                float yEdge = abs(dot(bottom - top, lumaWeights));
+                // Diagonals have a luminance gradient in both axes.
+                float edge = smoothstep(0.025, 0.14, min(xEdge, yEdge));
+                float3 neighbors = xEdge >= yEdge ? (left + right) * 0.5 : (top + bottom) * 0.5;
+                rgb = lerp(rgb, neighbors, 0.25 * edge * smoothing.z);
+            }
+            float luminance = dot(rgb, lumaWeights);
             rgb = saturate((lerp(luminance.xxx, rgb, color.y) - 0.5) * color.x + 0.5 + color.z);
             int2 pixel = int2(input.position.xy) - int2(clockBounds.xy);
             if (all(pixel >= 0) && all(pixel < int2(clockBounds.zw))) {

@@ -8,7 +8,8 @@ public partial class MainWindow
 {
     private sealed record SessionSettings(string? LiveId = null, string? Playlist = null,
         int Quality = 0, int Brightness = 0, int Contrast = 5, int Saturation = 5,
-        bool Stabilize = false, bool ShowInfo = true, bool PauseAll = false, int? PauseMode = null);
+        bool Stabilize = false, bool ShowInfo = true, bool PauseAll = false, int? PauseMode = null,
+        bool SmoothEdges = true);
 
     private string SessionPath => Path.Combine(Path.GetDirectoryName(_favoritesPath)!, "session.json");
     private SessionSettings? _savedSession;
@@ -34,6 +35,7 @@ public partial class MainWindow
         ContrastSlider.Value = Math.Clamp(settings.Contrast, -100, 100);
         SaturationSlider.Value = Math.Clamp(settings.Saturation, -100, 100);
         StabilizeCheckBox.IsChecked = settings.Stabilize;
+        SmoothEdgesCheckBox.IsChecked = settings.SmoothEdges;
         WallpaperInfoCheckBox.IsChecked = settings.ShowInfo;
         PauseModeCombo.SelectedIndex = settings.PauseMode is >= 0 and <= 2 ? settings.PauseMode.Value : settings.PauseAll ? 1 : 2;
         _savedSession = settings;
@@ -61,6 +63,8 @@ public partial class MainWindow
         _sessionLoaded = true;
         QualityCombo.SelectionChanged += (_, _) => SaveSession();
         PauseModeCombo.SelectionChanged += SessionOptionChanged;
+        SmoothEdgesCheckBox.Checked += SmoothEdges_Changed;
+        SmoothEdgesCheckBox.Unchecked += SmoothEdges_Changed;
         foreach (var toggle in new[] { StabilizeCheckBox, WallpaperInfoCheckBox })
         {
             toggle.Checked += SessionOptionChanged;
@@ -82,7 +86,8 @@ public partial class MainWindow
         var settings = new SessionSettings(_requestedLiveId, _activePlaylist?.ToString(),
             QualityCombo.SelectedIndex, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
             (int)SaturationSlider.Value, StabilizeCheckBox.IsChecked == true,
-            WallpaperInfoCheckBox.IsChecked == true, PauseModeCombo.SelectedIndex == 1, PauseModeCombo.SelectedIndex);
+            WallpaperInfoCheckBox.IsChecked == true, PauseModeCombo.SelectedIndex == 1, PauseModeCombo.SelectedIndex,
+            SmoothEdgesCheckBox.IsChecked == true);
         if (settings == _savedSession) return;
 
         string file = SessionPath;

@@ -22,6 +22,17 @@
     "displaySecondary": "Vista do comedouro"
   },
   {
+    "id": "macacos-awaji",
+    "name": "Macacos da Ilha de Awaji",
+    "category": "Natureza",
+    "region": "Ilha de Awaji, Japão",
+    "description": "Acompanhe os macacos do Awaji Island Monkey Center ao vivo.",
+    "cover": "Assets/lsxYH2XQQCg.jpg",
+    "url": "https://www.youtube.com/watch?v=lsxYH2XQQCg",
+    "displayPrimary": "Macacos da Ilha de Awaji",
+    "displaySecondary": "Monkey Center · Japão"
+  },
+  {
     "id": "aves-na-neve",
     "name": "Pássaros na neve",
     "category": "Natureza",
@@ -119,11 +130,11 @@
     "name": "Kabukichō, Tóquio, Japão",
     "category": "Urbano",
     "region": "Japão",
-    "description": "Vista das ruas de Kabukichō, no distrito de Shinjuku, em Tóquio.",
-    "cover": "Assets/gFRtAAmiFbE.jpg",
-    "url": "https://www.youtube.com/watch?v=gFRtAAmiFbE",
+    "description": "Câmera 24 horas da Teikei no cruzamento de Kabukichō, na avenida Yasukuni-dōri, em Shinjuku.",
+    "cover": "Assets/ErHJBXTmm2Q.jpg",
+    "url": "https://www.youtube.com/watch?v=ErHJBXTmm2Q",
     "displayPrimary": "Tóquio",
-    "displaySecondary": "Kabukichō · Shinjuku"
+    "displaySecondary": "Kabukichō · Yasukuni-dōri"
   },
   {
     "id": "toquio-shibuya",

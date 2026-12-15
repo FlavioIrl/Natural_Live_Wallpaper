@@ -303,6 +303,9 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
                     <Button Content="↺  Restaurar padrão" Margin="0,10,0,0" Click="ResetButton_Click"/>
+                    <CheckBox x:Name="SmoothEdgesCheckBox" Content="Suavizar bordas ao ampliar" IsChecked="True"
+                              Foreground="{StaticResource Muted}" Margin="0,10,0,0"
+                              ToolTip="Suaviza levemente os contornos do vídeo ampliado com Direct3D 11."/>
                     <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
                     <TextBlock Text="Configurações" FontWeight="SemiBold"/>
                     <CheckBox x:Name="StabilizeCheckBox" Content="Estabilização experimental"
@@ -450,7 +453,7 @@
                               ToolTip="Escolha um modo e clique em Aplicar wallpaper.">
                         <ComboBoxItem Content="Automática"/>
                         <ComboBoxItem Content="Econômica · 720p"/>
-                        <ComboBoxItem Content="Alta · até 4K"/>
+                        <ComboBoxItem Content="Melhor disponível"/>
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

@@ -112,14 +112,17 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("cache-pause-initial", "yes");
             SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
-            int target = quality switch
+            if (quality == VideoQuality.High)
             {
-                VideoQuality.Economy => 720,
-                VideoQuality.High => 2160,
-                _ => Math.Clamp(displayHeight, 1080, 2160)
-            };
-            SetOption("ytdl-format", FormattableString.Invariant($"bv*[height<={target}]/wv*"));
-            SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
+                SetOption("ytdl-format", "bv*");
+                SetOption("ytdl-raw-options", "format-sort=%10%height,fps,format-sort-force=");
+            }
+            else
+            {
+                int target = quality == VideoQuality.Economy ? 720 : Math.Clamp(displayHeight, 1080, 2160);
+                SetOption("ytdl-format", FormattableString.Invariant($"bv*[height<={target}]/wv*"));
+                SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
+            }
             SetOption("script-opts", "ytdl_hook-all_formats=no");
             // vf só existe quando a estabilização está ligada
             if (stabilize)

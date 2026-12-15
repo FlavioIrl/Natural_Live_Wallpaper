@@ -21,6 +21,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private Size _visibleSize;
     public string? PerformanceSummary { get; private set; }
     private MpvPlayer? _player;
+    private YoutubeDvrStream? _youtubeDvr;
+    private bool _youtubeDvrFailed;
     private D3D11Wallpaper? _d3d11;
     private bool _d3d11Failed;
     private Size _renderedSize;
@@ -28,6 +30,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private IntPtr _pixels;
     private int _stride;
     private FrameColor _color;
+    private bool _smoothEdges;
     private bool _redrawFrame;
     private long? _allCoveredSince;
     private string? _failure;
@@ -90,7 +93,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             string decoder = player.HardwareDecoder is { } hardware and not "no" ? hardware : "software";
             double fps = player.SourceFps;
             string sourceFps = fps > 0 ? $"\nFonte: {fps:0.##} FPS" : "";
-            PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados{sourceFps}\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}";
+            string streamInfo = _youtubeDvr is not null ? "\nYouTube DASH · atraso de cerca de 10 min"
+                : _youtubeDvrFailed ? "\nYouTube · reprodução padrão" : "";
+            PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados{sourceFps}\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}{streamInfo}";
             _longestGap = 0;
             _sampleFrames = 0;
             _sampleStart = now;
@@ -161,24 +166,32 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         _allCoveredSince = null;
         IsSuspended = false;
         if (_player is null && _failure is null)
-        {
-            try
-            {
-                _player = CreatePlayer();
-                _player.Load(url);
-                _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(30);
-            }
-            catch (InvalidOperationException exception)
-            {
-                _failure = exception.Message;
-                ReleasePlayer();
-            }
-        }
+            StartPlayer();
 
         if (_player is not null && (resuming || (_redrawFrame && _hasFrame)))
         {
             _redrawFrame = true;
             QueueFrame();
+        }
+    }
+
+    private void StartPlayer()
+    {
+        try
+        {
+            _player = CreatePlayer();
+            if (!_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
+            {
+                try { _youtubeDvr = new YoutubeDvrStream(url); }
+                catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
+            }
+            _player.Load(_youtubeDvr?.Address ?? url);
+            _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(_youtubeDvr is null ? 30 : 45);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _failure = exception.Message;
+            ReleasePlayer();
         }
     }
 
@@ -237,7 +250,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             var size = new Size(Math.Max(1, (int)Math.Round(source.Width * scale)),
                 Math.Max(1, (int)Math.Round(source.Height * scale)));
             if (_d3d11 is not null)
-                _d3d11.Draw(player, size, _color, _windows, ready);
+                _d3d11.Draw(player, size, _color, _windows, ready, _smoothEdges);
             else
                 DrawSoftwareFrame(player, size, ready);
             if (!ready) return;
@@ -301,6 +314,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private void ReleasePlayer()
     {
         ResetSample();
+        _youtubeDvr?.Dispose();
+        _youtubeDvr = null;
         _player?.Dispose();
         _player = null;
         _d3d11?.Dispose();
@@ -318,7 +333,17 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         return resolution;
     }
 
-    public string? GetPlaybackFailure() => _failure ?? _player?.GetPlaybackFailure();
+    public string? GetPlaybackFailure()
+    {
+        string? failure = _failure ?? _player?.GetPlaybackFailure();
+        if (_youtubeDvr is not { } stream || (failure is null && !stream.HasEnded && !HasTimedOut))
+            return failure;
+
+        _youtubeDvrFailed = true;
+        ReleasePlayer();
+        StartPlayer();
+        return _failure;
+    }
 
     private void ResetSample()
     {
@@ -328,11 +353,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         PerformanceSummary = null;
     }
 
-    public void SetImageAdjustments(int brightness, int contrast, int saturation)
+    public void SetImageAdjustments(int brightness, int contrast, int saturation, bool smoothEdges)
     {
         var color = new FrameColor(brightness, contrast, saturation);
-        if (color == _color) return;
+        if (color == _color && smoothEdges == _smoothEdges) return;
         _color = color;
+        _smoothEdges = smoothEdges;
         _redrawFrame = true;
         if (!IsSuspended && _player is not null) QueueFrame();
     }

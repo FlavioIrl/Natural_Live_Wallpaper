@@ -780,8 +780,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SmoothEdges_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplyImageAdjustments();
+        SaveSession();
+    }
+
     private void ApplyImageAdjustments() =>
-        _wallpaper?.SetImageAdjustments((int)BrightnessSlider.Value, (int)ContrastSlider.Value, (int)SaturationSlider.Value);
+        _wallpaper?.SetImageAdjustments((int)BrightnessSlider.Value, (int)ContrastSlider.Value,
+            (int)SaturationSlider.Value, SmoothEdgesCheckBox?.IsChecked == true);
 
     private string FavoriteLabel(CatalogItem? item) =>
         item is not null && _favorites.Contains(item.Id) ? "★  Favoritado" : "☆  Favoritar";
