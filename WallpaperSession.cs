@@ -5,7 +5,8 @@ using SharpGen.Runtime;
 
 namespace NaturalLifeWallpaper;
 
-internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo) : IDisposable
+internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo,
+    bool useFirefoxSession) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -41,9 +42,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     public bool HasTimedOut => _loadDeadline is { } deadline && DateTimeOffset.UtcNow >= deadline;
     public bool IsBuffering => !IsSuspended && _player?.IsBuffering == true;
 
-    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality, bool startPaused = false)
+    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality,
+        bool startPaused = false, bool useFirefoxSession = false)
     {
-        var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo) { IsManuallyPaused = startPaused };
+        var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo,
+            useFirefoxSession && YoutubeDvrStream.Supports(item.Url)) { IsManuallyPaused = startPaused };
         try
         {
             if (item.CoverSource is System.Windows.Media.Imaging.BitmapSource source)
@@ -152,7 +155,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _player = CreatePlayer();
             if (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
             {
-                try { _youtubeDvr = new YoutubeDvrStream(url); }
+                try { _youtubeDvr = new YoutubeDvrStream(url, useFirefoxSession); }
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
             }
             _player.Load(_youtubeDvr?.Address ?? url);
@@ -172,14 +175,16 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             try
             {
                 _d3d11 = new D3D11Wallpaper();
-                return new MpvPlayer(false, quality, QueueFrame, _d3d11.Device, loopVideo: isVideo);
+                return new MpvPlayer(false, quality, QueueFrame, _d3d11.Device, loopVideo: isVideo,
+                    useFirefoxSession: useFirefoxSession);
             }
             catch (Exception error) when (error is SharpGenException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
             {
                 FallBackToSoftware(error);
             }
         }
-        return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo);
+        return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo,
+            useFirefoxSession: useFirefoxSession);
     }
 
     private void FallBackToSoftware(Exception error)

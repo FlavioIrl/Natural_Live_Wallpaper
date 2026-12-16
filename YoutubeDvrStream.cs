@@ -18,6 +18,7 @@ internal sealed class YoutubeDvrStream : IDisposable
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly record struct Source(Uri Url, string FormatId, double SegmentSeconds);
     private readonly string _videoUrl;
+    private readonly bool _useFirefoxSession;
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _stream;
@@ -29,9 +30,10 @@ internal sealed class YoutubeDvrStream : IDisposable
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.Host == "www.youtube.com" && uri.AbsolutePath == "/watch";
 
-    public YoutubeDvrStream(string videoUrl)
+    public YoutubeDvrStream(string videoUrl, bool useFirefoxSession = false)
     {
         _videoUrl = videoUrl;
+        _useFirefoxSession = useFirefoxSession;
         _listener.Start();
         Address = $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/live.webm";
         _stream = ServeAsync(_stop.Token);
@@ -130,6 +132,11 @@ internal sealed class YoutubeDvrStream : IDisposable
             CreateNoWindow = true,
             RedirectStandardOutput = true
         };
+        if (_useFirefoxSession)
+        {
+            info.ArgumentList.Add("--cookies-from-browser");
+            info.ArgumentList.Add("firefox");
+        }
         foreach (string arg in new[] { "--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", "node",
                      "--live-from-start", "--format-sort-force", "-S", "height,fps", "-f", format,
                      "--print", "%(.{url,target_duration,is_live,format_id})j", "--", _videoUrl })

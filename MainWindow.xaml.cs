@@ -13,6 +13,7 @@ namespace NaturalLifeWallpaper;
 
 public partial class MainWindow : Window
 {
+    private const string FourKCategory = "Qualidade 4K";
     private LiveTile? _expandedTile;
     private int _catalogPageSize = 6;
     private readonly Forms.ContextMenuStrip _trayMenu;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     private WallpaperSelection? _lastConfirmedWallpaper;
     private bool _restoringWallpaper;
     private readonly HashSet<string> _favorites = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _failedYouTubeLives = new(StringComparer.Ordinal);
     private readonly string _favoritesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NaturalLifeWallpaper", "favorites.json");
@@ -105,7 +107,8 @@ public partial class MainWindow : Window
                 .Select(group => new CategoryTile(group.Key))
                 .Append(new CategoryTile(OfflineCategory))
                 .ToArray();
-            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name).Prepend("Todas as categorias").ToArray();
+            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name)
+                .Prepend(FourKCategory).Prepend("Todas as categorias").ToArray();
             CategoryCombo.SelectedIndex = 0;
             CategoryTile[] playlists = _items.Count == 0 ? [] :
             [
@@ -390,7 +393,6 @@ public partial class MainWindow : Window
             {
                 CategoryCombo.SelectedIndex = 0;
                 WeatherCombo.SelectedIndex = 0;
-                Gallery4KFilter.IsChecked = false;
             }
         }
         finally { _clearingGalleryFilters = false; }
@@ -416,16 +418,16 @@ public partial class MainWindow : Window
         bool playlists = GalleryPlaylists.IsChecked == true;
         string? category = CategoryCombo.SelectedIndex > 0 ? CategoryCombo.SelectedItem as string : null;
         bool filterWeather = !playlists && WeatherCombo.SelectedIndex > 0;
-        bool only4K = !playlists && Gallery4KFilter.IsChecked == true;
+        bool only4K = !playlists && category == FourKCategory;
         GalleryFilters.Visibility = playlists ? Visibility.Collapsed : Visibility.Visible;
         GallerySearchLabel.Text = playlists ? "Buscar playlist, câmera ou cidade" : "Buscar câmera, cidade ou vídeo";
-        ClearGalleryFilters.IsEnabled = query.Length > 0 || !playlists && (category is not null || filterWeather || only4K);
+        ClearGalleryFilters.IsEnabled = query.Length > 0 || !playlists && (category is not null || filterWeather);
 
         bool Contains(string value) => Portuguese.CompareInfo.IndexOf(value, query,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
         var visible = _galleryEntries
             .Where(section => section.IsPlaylist == playlists
-                && (playlists || category is null || section.Name == category))
+                && (playlists || category is null || only4K || section.Name == category))
             .Select(section =>
             {
                 var lives = _items.Where(item => section.Playlist is { } playlist
@@ -514,7 +516,8 @@ public partial class MainWindow : Window
     private void StartWallpaper(WallpaperSelection selection, bool restoring = false, bool startPaused = false)
     {
         var item = selection.Item;
-        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality, startPaused);
+        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality, startPaused,
+            useFirefoxSession: FirefoxSessionCheckBox.IsChecked == true);
         _wallpaper?.Dispose();
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
@@ -541,7 +544,30 @@ public partial class MainWindow : Window
         _wallpaperReady = true;
         _lastConfirmedWallpaper = selection;
         _requestedLiveId = selection.Item.Id;
+        if (!selection.Item.IsVideo && YoutubeDvrStream.Supports(selection.Item.Url))
+        {
+            _failedYouTubeLives.Clear();
+            UpdateYouTubeConnectionNotice();
+        }
         SaveSession();
+    }
+
+    private void RecordYouTubeConnectionFailure(CatalogItem item)
+    {
+        if (!_wallpaperReady && !item.IsVideo && item.IsOnline != false && YoutubeDvrStream.Supports(item.Url)
+            && _failedYouTubeLives.Add(item.Url))
+            UpdateYouTubeConnectionNotice();
+    }
+
+    private void UpdateYouTubeConnectionNotice() =>
+        YouTubeConnectionNotice.Visibility = _failedYouTubeLives.Count >= 3 && SettingsNav.IsChecked != true
+            ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OpenYouTubeSettings_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsNav.IsChecked = true;
+        FirefoxSessionCheckBox.BringIntoView();
+        FirefoxSessionCheckBox.Focus();
     }
 
     private void UpdateManualWallpaper(string? videoResolution)
@@ -558,6 +584,8 @@ public partial class MainWindow : Window
         bool offline = item.IsOnline == false;
         if (offline || failure is not null || _wallpaper.HasTimedOut)
         {
+            if (videoResolution is null)
+                RecordYouTubeConnectionFailure(item);
             string reason = offline ? "Fora do ar" : failure ?? "A transmissão demorou a responder.";
             item.SetAvailability(reason, true);
             if (_wallpaperReady || offline || _recoveryCategory is not null || _requestedLiveId == item.Id)
@@ -714,7 +742,11 @@ public partial class MainWindow : Window
         if (!failed && _wallpaper?.GetVideoResolution() is not null)
             ConfirmWallpaper();
         if (failed && current is not null)
+        {
+            if (_wallpaper?.GetVideoResolution() is null)
+                RecordYouTubeConnectionFailure(current);
             _retryAfter[current] = now.AddMinutes(2);
+        }
 
         if (!failed && current is not null && !_weatherAttempted && now < _nextPlaylistChange) return;
         if (stillMatches && !failed && now < _nextPlaylistChange)
@@ -831,14 +863,18 @@ public partial class MainWindow : Window
 
     private void Navigation_Checked(object sender, RoutedEventArgs e)
     {
-        if (LiveBrowser is null || CategoryGallery is null || QualityControls is null)
+        if (LiveBrowser is null || CategoryGallery is null || SettingsPage is null ||
+            YouTubeConnectionNotice is null || QualityControls is null)
             return;
 
         bool showCatalog = CatalogNav.IsChecked == true;
+        bool showSettings = SettingsNav.IsChecked == true;
         _expandedTile?.Collapse();
         CategoryGallery.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
-        LiveBrowser.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
-        if (!showCatalog) RefreshCatalog();
+        SettingsPage.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        LiveBrowser.Visibility = showCatalog || showSettings ? Visibility.Collapsed : Visibility.Visible;
+        if (!showCatalog && !showSettings) RefreshCatalog();
+        UpdateYouTubeConnectionNotice();
         UpdatePlaybackControls();
     }
 

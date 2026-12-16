@@ -95,7 +95,7 @@ internal sealed class MpvPlayer : IDisposable
     private string? _playbackFailure;
 
     public unsafe MpvPlayer(bool stabilize, VideoQuality quality, Action requestFrame, IntPtr device = default,
-        bool loopVideo = false)
+        bool loopVideo = false, bool useFirefoxSession = false)
     {
         _onRenderUpdate = _ => requestFrame();
         _ctx = mpv_create();
@@ -114,16 +114,12 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
             if (loopVideo) SetOption("loop-file", "inf");
-            if (quality == VideoQuality.High)
-            {
-                SetOption("ytdl-format", "bv*");
-                SetOption("ytdl-raw-options", "format-sort=%10%height,fps,format-sort-force=");
-            }
-            else
-            {
-                SetOption("ytdl-format", "bv*[height<=1080]/wv*");
-                SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
-            }
+            bool highQuality = quality == VideoQuality.High;
+            SetOption("ytdl-format", highQuality ? "bv*" : "bv*[height<=1080]/wv*");
+            string extractorOptions = highQuality ? "format-sort=%10%height,fps,format-sort-force="
+                : "format-sort=%7%res,fps";
+            if (useFirefoxSession) extractorOptions += ",cookies-from-browser=firefox,js-runtimes=node";
+            SetOption("ytdl-raw-options", extractorOptions);
             SetOption("script-opts", "ytdl_hook-all_formats=no");
             // vf só existe quando a estabilização está ligada
             if (stabilize)
