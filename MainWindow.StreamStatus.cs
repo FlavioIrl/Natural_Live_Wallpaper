@@ -30,6 +30,7 @@ public partial class MainWindow
             foreach (var item in _items)
             {
                 token.ThrowIfCancellationRequested();
+                if (item.IsVideo) continue;
                 if (!Uri.TryCreate(item.Url, UriKind.Absolute, out var uri)) continue;
                 bool twitch = uri.Host is "www.twitch.tv" or "twitch.tv";
                 if (!full && !twitch && item.IsOnline != false) continue;

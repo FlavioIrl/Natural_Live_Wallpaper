@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
-public enum VideoQuality { Automatic, Economy, High }
+public enum VideoQuality { Performance, High }
 
 internal sealed class MpvPlayer : IDisposable
 {
@@ -94,7 +94,8 @@ internal sealed class MpvPlayer : IDisposable
     private bool _requiresYouTubeVerification;
     private string? _playbackFailure;
 
-    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, int displayHeight, Action requestFrame, IntPtr device = default)
+    public unsafe MpvPlayer(bool stabilize, VideoQuality quality, Action requestFrame, IntPtr device = default,
+        bool loopVideo = false)
     {
         _onRenderUpdate = _ => requestFrame();
         _ctx = mpv_create();
@@ -112,6 +113,7 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("cache-pause-initial", "yes");
             SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
+            if (loopVideo) SetOption("loop-file", "inf");
             if (quality == VideoQuality.High)
             {
                 SetOption("ytdl-format", "bv*");
@@ -119,8 +121,7 @@ internal sealed class MpvPlayer : IDisposable
             }
             else
             {
-                int target = quality == VideoQuality.Economy ? 720 : Math.Clamp(displayHeight, 1080, 2160);
-                SetOption("ytdl-format", FormattableString.Invariant($"bv*[height<={target}]/wv*"));
+                SetOption("ytdl-format", "bv*[height<=1080]/wv*");
                 SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
             }
             SetOption("script-opts", "ytdl_hook-all_formats=no");
@@ -153,8 +154,6 @@ internal sealed class MpvPlayer : IDisposable
             throw;
         }
     }
-
-    public void SetPaused(bool paused) => Command("set", "pause", paused ? "yes" : "no");
 
     public void Load(string url) => Command("loadfile", url);
 

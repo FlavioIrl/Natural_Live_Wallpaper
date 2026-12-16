@@ -72,7 +72,11 @@ internal sealed class D3D11Wallpaper : IDisposable
 
         foreach (var window in windows)
         {
-            if (window.IsCovered || window.ClientSize.Width <= 0 || window.ClientSize.Height <= 0) continue;
+            if (window.IsCovered || window.ClientSize.Width <= 0 || window.ClientSize.Height <= 0)
+            {
+                if (_outputs.Remove(window, out var hiddenOutput)) hiddenOutput.Dispose();
+                continue;
+            }
             if (!_outputs.TryGetValue(window, out var output))
             {
                 output = new Output(_device, _factory, window);

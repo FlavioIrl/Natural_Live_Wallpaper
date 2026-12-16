@@ -5,12 +5,9 @@ using SharpGen.Runtime;
 
 namespace NaturalLifeWallpaper;
 
-internal enum PlaybackPauseMode { PerMonitor, Fullscreen, MaximizedApp }
-
-internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality) : IDisposable
+internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
-    private WallpaperCoverage.MaximizedPause? _maximizedPause;
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private int _frameQueued;
@@ -32,22 +29,21 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private FrameColor _color;
     private bool _smoothEdges;
     private bool _redrawFrame;
-    private long? _allCoveredSince;
     private string? _failure;
     private DateTimeOffset? _loadDeadline;
 
     private Bitmap? _cover;
     private bool _hasFrame;
     private DispatcherOperation? _startup;
-    public PlaybackPauseMode PauseMode { get; set; }
     public bool IsSuspended { get; private set; }
+    public bool IsManuallyPaused { get; private set; }
 
     public bool HasTimedOut => _loadDeadline is { } deadline && DateTimeOffset.UtcNow >= deadline;
     public bool IsBuffering => !IsSuspended && _player?.IsBuffering == true;
 
-    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality, PlaybackPauseMode mode)
+    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality, bool startPaused = false)
     {
-        var session = new WallpaperSession(item.Url, stabilize, quality) { PauseMode = mode };
+        var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo) { IsManuallyPaused = startPaused };
         try
         {
             if (item.CoverSource is System.Windows.Media.Imaging.BitmapSource source)
@@ -66,7 +62,6 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             }
 
             session._coverageTimer.Tick += session.CheckCoverage;
-            session.IsSuspended = session.CheckPauseAndVisibility();
             session._startup = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background,
                 new Action(() => session.CheckCoverage(null, EventArgs.Empty)));
             session._coverageTimer.Start();
@@ -79,9 +74,17 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
     }
 
+    public void SetManualPause(bool paused)
+    {
+        if (IsManuallyPaused == paused) return;
+        IsManuallyPaused = paused;
+        CheckCoverage(null, EventArgs.Empty);
+    }
+
     private void CheckCoverage(object? sender, EventArgs args)
     {
-        UpdatePlaybackForCoverage(CheckPauseAndVisibility());
+        _redrawFrame |= WallpaperCoverage.Update(_windows);
+        UpdatePlaybackForCoverage(IsManuallyPaused || _windows.All(window => window.IsCovered));
         if (IsSuspended || !_hasFrame) return;
         long now = Environment.TickCount64;
         if (_sampleStart == 0) _sampleStart = _lastRenderTime = now;
@@ -102,49 +105,17 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
     }
 
-    private bool CheckPauseAndVisibility()
-    {
-        if (PauseMode == PlaybackPauseMode.MaximizedApp)
-        {
-            _maximizedPause ??= new();
-            bool maximized = _maximizedPause.IsRequested();
-            if (maximized && _windows.Count == 1) return true;
-
-            WallpaperCoverage.Update(_windows);
-            return maximized && _windows.All(window => window.IsCovered);
-        }
-        else
-            _maximizedPause = null;
-        if (PauseMode == PlaybackPauseMode.Fullscreen && WallpaperCoverage.IsPrimaryFullscreen())
-            return true;
-        WallpaperCoverage.Update(_windows);
-        return _windows.All(window => window.IsCovered);
-    }
-
     private void UpdatePlaybackForCoverage(bool pauseRequested)
     {
         if (pauseRequested)
         {
-            if (!IsSuspended && _player is not null) _player.SetPaused(true);
+            if (IsSuspended) return;
             IsSuspended = true;
             foreach (var window in _windows) window.SetPaused(true);
-            ResetSample();
-            _allCoveredSince ??= Environment.TickCount64;
-            // Keep brief switches responsive while still freeing the decoder on longer pauses.
-            if (_player is not null && Environment.TickCount64 - _allCoveredSince.Value >= 8000)
-            {
-                ReleasePlayer();
-                IsSuspended = true;
-            }
+            ReleasePlayer();
             return;
         }
 
-        if (IsSuspended && _player is not null)
-        {
-            _player.SetPaused(false);
-            if (_loadDeadline.HasValue && _allCoveredSince.HasValue)
-                _loadDeadline = _loadDeadline.Value.AddMilliseconds(Environment.TickCount64 - _allCoveredSince.Value);
-        }
         int width = 0, height = 0;
         foreach (var window in _windows)
         {
@@ -163,7 +134,6 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _visibleSize = visibleSize;
         }
         bool resuming = IsSuspended;
-        _allCoveredSince = null;
         IsSuspended = false;
         if (_player is null && _failure is null)
             StartPlayer();
@@ -180,7 +150,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         try
         {
             _player = CreatePlayer();
-            if (!_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
+            if (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
             {
                 try { _youtubeDvr = new YoutubeDvrStream(url); }
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
@@ -197,20 +167,19 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private MpvPlayer CreatePlayer()
     {
-        int displayHeight = _windows.Max(window => window.Monitor.Bounds.Height);
         if (!stabilize && !_d3d11Failed)
         {
             try
             {
                 _d3d11 = new D3D11Wallpaper();
-                return new MpvPlayer(false, quality, displayHeight, QueueFrame, _d3d11.Device);
+                return new MpvPlayer(false, quality, QueueFrame, _d3d11.Device, loopVideo: isVideo);
             }
             catch (Exception error) when (error is SharpGenException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
             {
                 FallBackToSoftware(error);
             }
         }
-        return new MpvPlayer(stabilize, quality, displayHeight, QueueFrame);
+        return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo);
     }
 
     private void FallBackToSoftware(Exception error)

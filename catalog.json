@@ -17,6 +17,7 @@
     "region": "Câmera de alimentação",
     "description": "Esquilos-vermelhos e pequenos pássaros visitam uma área de alimentação.",
     "cover": "Assets/dJVVcv9-ndg.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=dJVVcv9-ndg",
     "displayPrimary": "Esquilos e pássaros",
     "displaySecondary": "Vista do comedouro"
@@ -39,6 +40,7 @@
     "region": "Câmera de alimentação",
     "description": "Pássaros visitam um comedouro cercado de neve.",
     "cover": "Assets/QaGCkKIPAZU.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=QaGCkKIPAZU",
     "displayPrimary": "Pássaros na neve",
     "displaySecondary": "Vista do comedouro"
@@ -85,11 +87,13 @@
   {
     "id": "aquario-desempenho",
     "name": "Aquário 4K",
-    "category": "Desempenho",
+    "category": "Vídeos",
+    "isVideo": true,
+    "supports4K": true,
     "region": "Aquário",
-    "description": "Peixes, águas-vivas e corais em uma transmissão de referência para medir a fluidez do wallpaper.",
-    "cover": "Assets/xCLTpcx9aO8.jpg",
-    "url": "https://www.youtube.com/watch?v=xCLTpcx9aO8"
+    "description": "Gravação de um aquário de recife com peixes e corais em 4K.",
+    "cover": "Assets/seFTPugUJmg.jpg",
+    "url": "https://www.youtube.com/watch?v=seFTPugUJmg"
   },
   {
     "id": "helsinque",
@@ -103,6 +107,7 @@
     "region": "Europa",
     "description": "Caminhada gravada pelas ruas de Helsinque durante uma nevasca.",
     "cover": "Assets/5IhfihvDI6A.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=5IhfihvDI6A",
     "displayPrimary": "Helsinque",
     "displaySecondary": "Finlândia"
@@ -132,6 +137,7 @@
     "region": "Japão",
     "description": "Câmera 24 horas da Teikei no cruzamento de Kabukichō, na avenida Yasukuni-dōri, em Shinjuku.",
     "cover": "Assets/ErHJBXTmm2Q.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=ErHJBXTmm2Q",
     "displayPrimary": "Tóquio",
     "displaySecondary": "Kabukichō · Yasukuni-dōri"
@@ -174,6 +180,7 @@
     "region": "América do Norte",
     "description": "Vista de Venice Beach a partir do hotel Venice V, em Los Angeles.",
     "cover": "Assets/EO_1LWqsCNE.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=EO_1LWqsCNE",
     "displayPrimary": "Los Angeles",
     "displaySecondary": "Venice Beach · Califórnia"
@@ -216,6 +223,7 @@
     "region": "Austrália",
     "description": "Vista da baía e do movimento de embarcações no Porto de Sydney.",
     "cover": "Assets/5uZa3-RMFos.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=5uZa3-RMFos",
     "displayPrimary": "Sydney",
     "displaySecondary": "Porto · Austrália"
@@ -290,6 +298,7 @@
     "region": "Estados Unidos",
     "description": "Vista das pistas 26R e 26L do Aeroporto Internacional Harry Reid, em Las Vegas.",
     "cover": "Assets/V7_orOtu-oo.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=V7_orOtu-oo",
     "displayPrimary": "Las Vegas",
     "displaySecondary": "Aeroporto · Nevada"
@@ -375,6 +384,7 @@
     "region": "Europa",
     "description": "Vista do monte Schlegelkopf a partir do Schmelzhof, em Lech.",
     "cover": "Assets/lech-schmelzhof.jpg",
+    "supports4K": true,
     "url": "https://www.foto-webcam.eu/webcam/schmelzhof/live/master.m3u8",
     "displayPrimary": "Lech am Arlberg",
     "displaySecondary": "Schmelzhof · Áustria"
@@ -485,6 +495,7 @@
     "region": "Câmera de alimentação",
     "description": "Esquilos e pássaros visitam o comedouro ao longo da transmissão.",
     "cover": "Assets/UEyEs8AE1ss.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=UEyEs8AE1ss",
     "displayPrimary": "Esquilos e pássaros",
     "displaySecondary": "Vista do comedouro"
@@ -543,6 +554,7 @@
     "region": "Coreia do Sul",
     "description": "Panorama do Rio Han, com pontes e edifícios de Seul ao fundo.",
     "cover": "Assets/vk5BHoDxXf0.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=vk5BHoDxXf0",
     "displayPrimary": "Seul",
     "displaySecondary": "Rio Han · Coreia do Sul",
@@ -555,6 +567,7 @@
     "region": "Tailândia",
     "description": "Vista da rua Sukhumvit Soi 11 a partir do restaurante El Gaucho, em Bangkok.",
     "cover": "Assets/UemFRPrl1hk.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=UemFRPrl1hk",
     "displayPrimary": "Bangkok",
     "displaySecondary": "Sukhumvit Soi 11 · Tailândia",
@@ -590,6 +603,7 @@
     "region": "Tailândia",
     "description": "Vista da praia a partir da House of Sanskara, na ilha de Koh Phangan.",
     "cover": "Assets/MW3fisTCXRQ.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=MW3fisTCXRQ",
     "displayPrimary": "Koh Phangan",
     "displaySecondary": "Praia · Tailândia",
@@ -614,6 +628,7 @@
     "region": "Itália",
     "description": "Vista da Ponte delle Guglie e do canal a partir do Hotel Leone Venezia.",
     "cover": "Assets/mt7uE-n0YPI.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=mt7uE-n0YPI",
     "displayPrimary": "Veneza",
     "displaySecondary": "Ponte delle Guglie · Itália",
@@ -721,6 +736,7 @@
     "region": "Câmera de fauna",
     "description": "Câmera de Morten Hilmer acompanha animais silvestres na floresta.",
     "cover": "Assets/F0GOOP82094.jpg",
+    "supports4K": true,
     "url": "https://www.youtube.com/watch?v=F0GOOP82094",
     "displayPrimary": "Vida selvagem na floresta",
     "displaySecondary": "Morten Hilmer"

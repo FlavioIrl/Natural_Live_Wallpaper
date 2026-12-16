@@ -34,69 +34,7 @@ internal static class WallpaperCoverage
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-
-    [DllImport("user32.dll")]
-    private static extern bool IsZoomed(IntPtr window);
-
-    internal sealed class MaximizedPause
-    {
-        private IntPtr _pausingWindow;
-        private IntPtr _inheritedWindow;
-
-        public bool IsRequested() => ShouldPauseFor(GetForegroundWindow());
-
-        private bool ShouldPauseFor(IntPtr foreground)
-        {
-            if (foreground == IntPtr.Zero) return false;
-
-            bool maximized = IsMaximizedAppWindow(foreground);
-            // Closing a window can activate another maximized app underneath it.
-            if (maximized && _pausingWindow != IntPtr.Zero && !IsWindowVisible(_pausingWindow))
-                _inheritedWindow = foreground;
-            else if (!maximized || foreground != _inheritedWindow)
-                _inheritedWindow = IntPtr.Zero;
-
-            _pausingWindow = maximized && foreground != _inheritedWindow ? foreground : IntPtr.Zero;
-            return _pausingWindow != IntPtr.Zero;
-        }
-    }
-
-    private static bool IsMaximizedAppWindow(IntPtr window)
-    {
-        if (window == IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window))
-            return false;
-
-        GetWindowThreadProcessId(window, out uint processId);
-        if (processId == Environment.ProcessId) return false;
-
-        var name = new StringBuilder(128);
-        GetClassName(window, name, name.Capacity);
-        if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or "#32768")
-            return false;
-
-        return IsZoomed(window) || (GetWindowRect(window, out var rect) &&
-            Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom).Contains(Screen.FromHandle(window).Bounds));
-    }
-
-    public static bool IsPrimaryFullscreen()
-    {
-        var screen = Screen.PrimaryScreen;
-        IntPtr window = GetForegroundWindow();
-        if (screen is null || window == IntPtr.Zero || IsIconic(window) || !GetWindowRect(window, out var rect))
-            return false;
-
-        var name = new StringBuilder(128);
-        GetClassName(window, name, name.Capacity);
-        return name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd") &&
-            Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom).Contains(screen.Bounds);
-    }
-
-    public static void Update(IReadOnlyList<WallpaperForm> wallpapers)
+    public static bool Update(IReadOnlyList<WallpaperForm> wallpapers)
     {
         const int extendedStyle = -20;
         const long transparentOrLayered = 0x20 | 0x80000;
@@ -127,8 +65,14 @@ internal static class WallpaperCoverage
                 return true;
             }, IntPtr.Zero);
 
+            bool changed = false;
             for (int index = 0; index < wallpapers.Count; index++)
-                wallpapers[index].IsCovered = visibleAreas[index].GetRegionScans(identity).Length == 0;
+            {
+                bool covered = visibleAreas[index].GetRegionScans(identity).Length == 0;
+                changed |= wallpapers[index].IsCovered != covered;
+                wallpapers[index].IsCovered = covered;
+            }
+            return changed;
         }
         finally
         {

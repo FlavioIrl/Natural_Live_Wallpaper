@@ -19,6 +19,9 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Text" Value="Sem confirmação"/>
             <Style.Triggers>
+                <DataTrigger Binding="{Binding IsVideo}" Value="True">
+                    <Setter Property="Text" Value="Vídeo"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsOnline}" Value="True">
                     <Setter Property="Text" Value="●  LIVE"/>
                     <Setter Property="Foreground" Value="{StaticResource Accent}"/>

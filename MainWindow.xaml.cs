@@ -45,7 +45,7 @@ public partial class MainWindow : Window
     private bool _weatherLoading;
     private bool _weatherAttempted;
     private enum WeatherPlaylist { Snow, RainOrClouds }
-    private WeatherPlaylist? _browsedPlaylist;
+    private bool _clearingGalleryFilters;
     private WeatherPlaylist? _activePlaylist;
     private readonly Dictionary<CatalogItem, DateTimeOffset> _retryAfter = [];
     private string? _recoveryCategory;
@@ -66,13 +66,7 @@ public partial class MainWindow : Window
         _clock.Tick += Clock_Tick;
         Loaded += RestoreSession;
 
-        _trayMenu = new Forms.ContextMenuStrip();
-        _trayMenu.Items.Add("Abrir", null, (_, _) => RestoreFromTray());
-        _trayMenu.Items.Add("Sair", null, (_, _) =>
-        {
-            _exitRequested = true;
-            Close();
-        });
+        _trayMenu = CreateTrayMenu();
 
         _mountainIcon = new System.Drawing.Icon(typeof(MainWindow), "Montanha.ico");
         _trayIcon = new Forms.NotifyIcon
@@ -82,10 +76,10 @@ public partial class MainWindow : Window
             ContextMenuStrip = _trayMenu,
             Visible = true
         };
-        _trayIcon.MouseDoubleClick += (_, args) =>
+        _trayIcon.MouseClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
-                RestoreFromTray();
+                Dispatcher.BeginInvoke(DispatcherPriority.Normal, RestoreFromTray);
         };
     }
 
@@ -101,16 +95,17 @@ public partial class MainWindow : Window
             _items.Clear();
             foreach (CatalogItem item in items)
             {
-                item.CoverSource = LoadCover(item.Cover);
+                item.CoverSource = LoadCover(item.Cover, decodeWidth: 640);
                 _items.Add(item);
             }
 
             _categoryTiles = _items.GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
-                .OrderBy(group => group.Key, StringComparer.Create(Portuguese, ignoreCase: true))
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key, StringComparer.Create(Portuguese, ignoreCase: true))
                 .Select(group => new CategoryTile(group.Key))
                 .Append(new CategoryTile(OfflineCategory))
                 .ToArray();
-            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name).Prepend("Todas").ToArray();
+            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name).Prepend("Todas as categorias").ToArray();
             CategoryCombo.SelectedIndex = 0;
             CategoryTile[] playlists = _items.Count == 0 ? [] :
             [
@@ -143,7 +138,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static BitmapImage? LoadCover(string? cover)
+    private static BitmapImage? LoadCover(string? cover, int decodeWidth = 0)
     {
         if (string.IsNullOrWhiteSpace(cover))
             return null;
@@ -158,6 +153,7 @@ public partial class MainWindow : Window
             image.BeginInit();
             image.UriSource = new Uri(path, UriKind.Absolute);
             image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = decodeWidth;
             image.EndInit();
             image.Freeze();
             return image;
@@ -171,41 +167,15 @@ public partial class MainWindow : Window
 
     private void RefreshCatalog()
     {
-        if (CatalogList is null || CategoryCombo is null || WeatherCombo is null || SearchBox is null
-            || CategoryGallery.Visibility == Visibility.Visible)
+        if (CatalogList is null || CategoryGallery.Visibility == Visibility.Visible)
             return;
 
-        string query = SearchBox.Text.Trim();
-        string? category = CategoryCombo.SelectedItem as string;
-        bool favoritesOnly = HomeNav.IsChecked == true;
         var previous = CatalogList.SelectedItem as CatalogItem;
-        CatalogHeading.Text = favoritesOnly ? "Suas lives favoritas"
-            : _browsedPlaylist is { } playlist ? PlaylistName(playlist)
-            : category is null or "Todas" ? "Todas as lives" : category;
-
-        _filteredItems = favoritesOnly
-            ? _items.Where(item => _favorites.Contains(item.Id)).ToArray()
-            : _items.Where(item =>
-            (category is null or "Todas" ? item.IsOnline != false : CategoryFor(item) == category)
-            && MatchesWeather(item)
-            && (_browsedPlaylist is not { } playlistFilter || MatchesPlaylist(item, playlistFilter))
-            && CultureInfo.CurrentCulture.CompareInfo.IndexOf(
-                $"{item.Name} {item.Category} {item.Region}", query,
-                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).ToArray();
+        _filteredItems = _items.Where(item => _favorites.Contains(item.Id)).ToArray();
 
         int previousIndex = previous is null ? -1 : Array.IndexOf(_filteredItems, previous);
         _catalogPage = previousIndex < 0 ? 0 : previousIndex / _catalogPageSize;
         ShowCatalogPage(previous);
-        EmptyCatalog.Visibility = !favoritesOnly && _filteredItems.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyCatalog.Text = _browsedPlaylist is not null && !favoritesOnly
-            ? _weatherAttempted ? "Nenhuma câmera corresponde à playlist agora." : "Buscando condições do tempo…"
-            : WeatherCombo.SelectedIndex switch
-        {
-            > 0 when !_weatherAttempted => "Consultando as condições locais…",
-            > 0 when !_items.Any(HasConditionData) => "Dados sobre as condições locais indisponíveis no momento.",
-            > 0 when !_items.All(HasConditionData) => "Nenhum local com dados disponíveis corresponde ao filtro.",
-            _ => "Nenhuma live encontrada."
-        };
     }
 
     private CurrentWeather? WeatherFor(CatalogItem item) =>
@@ -223,7 +193,7 @@ public partial class MainWindow : Window
         _ => true
     };
 
-    private bool MatchesPlaylist(CatalogItem item, WeatherPlaylist playlist) => item.IsOnline != false && playlist switch
+    private bool MatchesPlaylist(CatalogItem item, WeatherPlaylist playlist) => !item.IsVideo && item.IsOnline != false && playlist switch
     {
         WeatherPlaylist.Snow => item.SnowDestination || IsSnowyLandscape(item),
         WeatherPlaylist.RainOrClouds => !item.SnowDestination && !IsSnowyLandscape(item) && WeatherFor(item)?.IsRainyOrCloudy == true,
@@ -263,7 +233,8 @@ public partial class MainWindow : Window
         string? videoResolution = observedSession?.GetVideoResolution();
         if (_wallpaperItem is { } playing && _wallpaper is { } session && !playing.CanRetry)
         {
-            if (session.IsSuspended) playing.SetAvailability("Pausada para economizar recursos");
+            if (session.IsManuallyPaused) playing.SetAvailability("Live pausada");
+            else if (session.IsSuspended) playing.SetAvailability("Pausada para economizar recursos");
             else if (session.IsBuffering) playing.SetAvailability("Carregando vídeo para continuar…");
             else if (videoResolution is not null) playing.SetAvailability("Em reprodução");
             else playing.SetAvailability("Conectando…");
@@ -297,10 +268,7 @@ public partial class MainWindow : Window
         _weatherAttempted = true;
         RefreshGallery();
         _nextWeatherRefresh = DateTimeOffset.UtcNow + WeatherRefreshInterval;
-        if (CatalogFilters.IsVisible && (_browsedPlaylist is not null || WeatherCombo.SelectedIndex > 0))
-            RefreshCatalog();
-        else
-            UpdateLocationInfo();
+        UpdateLocationInfo();
         UpdatePlaylist();
     }
 
@@ -317,12 +285,11 @@ public partial class MainWindow : Window
             string? time = LocalTimeFor(selected);
             var reading = WeatherFor(selected);
             string weather = reading?.Label ?? (_weatherAttempted ? "Clima sem dados no momento" : "Buscando informações do clima…");
-            if (CatalogNav.IsChecked == true && (_browsedPlaylist == WeatherPlaylist.Snow || WeatherCombo.SelectedIndex == 2))
+            if (selected.SnowyRecording)
+                weather += "\nGravação com neve";
+            else if (reading is { HasSnowOnGround: true })
             {
-                if (selected.SnowyRecording)
-                    weather += "\nGravação com neve";
-                else if (reading is { HasSnowOnGround: true })
-                    weather += "\nNeve no solo estimada";
+                weather += "\nNeve no solo estimada";
             }
             WeatherDetails.Text = time is null ? weather : $"{time}\n{weather}";
             WeatherDetails.ToolTip = reading is null ? null : "Dados do clima fornecidos pelo serviço Open-Meteo.";
@@ -339,7 +306,7 @@ public partial class MainWindow : Window
             var clockTime = locationTime ?? computerTime;
             string date = locationTime.HasValue
                 ? clockTime.ToString("dd MMM", Portuguese)
-                : $"{clockTime.ToString("dddd", Portuguese)} · Hora do computador";
+                : clockTime.ToString("dddd", Portuguese) + (item.IsVideo ? "" : " · Hora do computador");
             var weather = WeatherFor(item);
             overlay = new(item.DisplayPrimary ?? item.Name, item.DisplaySecondary, clockTime.ToString("HH:mm", Portuguese),
                 date, weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
@@ -400,11 +367,36 @@ public partial class MainWindow : Window
         ShowCatalogPage();
     }
 
-    private void CategoryCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => RefreshCatalog();
+    private void GalleryFilter_Changed(object sender, SelectionChangedEventArgs e) => ApplyGalleryFilters();
 
-    private void GalleryKind_Changed(object sender, RoutedEventArgs e) => RefreshGallery();
+    private void GalleryKind_Changed(object sender, RoutedEventArgs e) => ApplyGalleryFilters();
 
-    private void GalleryQuery_Changed(object sender, TextChangedEventArgs e) => RefreshGallery();
+    private void GalleryQuery_Changed(object sender, TextChangedEventArgs e) => ApplyGalleryFilters();
+
+    private void ApplyGalleryFilters()
+    {
+        if (_clearingGalleryFilters) return;
+        RefreshGallery();
+        GalleryScroll?.ScrollToTop();
+    }
+
+    private void ClearGalleryFilters_Click(object sender, RoutedEventArgs e)
+    {
+        _clearingGalleryFilters = true;
+        try
+        {
+            GalleryQuery.Clear();
+            if (GalleryPlaylists.IsChecked != true)
+            {
+                CategoryCombo.SelectedIndex = 0;
+                WeatherCombo.SelectedIndex = 0;
+                Gallery4KFilter.IsChecked = false;
+            }
+        }
+        finally { _clearingGalleryFilters = false; }
+        ApplyGalleryFilters();
+        GalleryQuery.Focus();
+    }
 
     private void GalleryScroll_Changed(object sender, ScrollChangedEventArgs e)
     {
@@ -421,31 +413,44 @@ public partial class MainWindow : Window
             return;
 
         string query = GalleryQuery.Text.Trim();
+        bool playlists = GalleryPlaylists.IsChecked == true;
+        string? category = CategoryCombo.SelectedIndex > 0 ? CategoryCombo.SelectedItem as string : null;
+        bool filterWeather = !playlists && WeatherCombo.SelectedIndex > 0;
+        bool only4K = !playlists && Gallery4KFilter.IsChecked == true;
+        GalleryFilters.Visibility = playlists ? Visibility.Collapsed : Visibility.Visible;
+        GallerySearchLabel.Text = playlists ? "Buscar playlist, câmera ou cidade" : "Buscar câmera, cidade ou vídeo";
+        ClearGalleryFilters.IsEnabled = query.Length > 0 || !playlists && (category is not null || filterWeather || only4K);
+
         bool Contains(string value) => Portuguese.CompareInfo.IndexOf(value, query,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
         var visible = _galleryEntries
-            .Where(section => (GalleryCategories.IsChecked != true || !section.IsPlaylist)
-                && (GalleryPlaylists.IsChecked != true || section.IsPlaylist))
+            .Where(section => section.IsPlaylist == playlists
+                && (playlists || category is null || section.Name == category))
             .Select(section =>
             {
                 var lives = _items.Where(item => section.Playlist is { } playlist
                         ? MatchesPlaylist(item, playlist) : section.Name == CategoryFor(item))
-                    .Where(item => Contains(section.Name) || Contains(item.Name + " " + item.Region))
+                    .Where(item => (!filterWeather || MatchesWeather(item)) && (!only4K || item.Supports4K)
+                        && (Contains(section.Name) || Contains($"{item.Name} {item.Region} {item.DisplayPrimary} {item.DisplaySecondary}")))
                     .ToArray();
                 return new { Section = section, Lives = lives,
                     EmptyVisibility = lives.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
             })
-            .Where(row => row.Lives.Length > 0 || Contains(row.Section.Name))
+            .Where(row => row.Lives.Length > 0 || playlists && Contains(row.Section.Name))
+            .OrderBy(row => !playlists && row.Section.Name == OfflineCategory)
+            .ThenByDescending(row => playlists ? 0 : row.Lives.Length)
             .ToArray();
         _expandedTile?.Collapse();
         CategoryTiles.ItemsSource = visible;
-        GalleryCount.Text = query.Length > 0 ? "Resultados da busca" : GalleryPlaylists.IsChecked == true
-            ? "Playlists de clima" : GalleryCategories.IsChecked == true ? "Categorias" : $"{_items.Count} transmissões no catálogo";
-        EmptyCategoryGallery.Text = "Nenhuma categoria ou playlist encontrada.";
+        int count = playlists ? visible.Length : visible.Sum(row => row.Lives.Length);
+        GalleryCount.Text = playlists ? count == 1 ? "1 playlist" : $"{count} playlists"
+            : count == 1 ? "1 resultado" : $"{count} resultados";
+        EmptyCategoryGallery.Text = playlists ? "Nenhuma playlist encontrada."
+            : filterWeather && !_weatherAttempted ? "Consultando as condições locais…"
+            : filterWeather && !_items.Any(HasConditionData) ? "Dados sobre as condições locais indisponíveis."
+            : "Nenhum resultado corresponde aos filtros.";
         EmptyCategoryGallery.Visibility = visible.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshCatalog();
 
     private void CatalogList_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelection();
 
@@ -484,7 +489,7 @@ public partial class MainWindow : Window
         ApplySelectedWallpaper(item);
     }
 
-    private void ApplySelectedWallpaper(CatalogItem item)
+    private void ApplySelectedWallpaper(CatalogItem item, bool fromTray = false)
     {
         try
         {
@@ -495,27 +500,21 @@ public partial class MainWindow : Window
         {
             item.SetAvailability(ex.Message, true);
             StatusText.Text = "Não foi possível iniciar o wallpaper";
-            System.Windows.MessageBox.Show(this, ex.Message, "Erro no wallpaper",
+            if (fromTray) ShowTrayPlaybackError(StatusText.Text);
+            else System.Windows.MessageBox.Show(this, ex.Message, "Erro no wallpaper",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void PlayWallpaper(CatalogItem item)
     {
-        VideoQuality quality = QualityCombo.SelectedIndex switch
-        {
-            1 => VideoQuality.Economy,
-            2 => VideoQuality.High,
-            _ => VideoQuality.Automatic
-        };
-        StartWallpaper(new WallpaperSelection(item, StabilizeCheckBox.IsChecked == true, quality));
+        StartWallpaper(new WallpaperSelection(item, StabilizeCheckBox.IsChecked == true, SelectedVideoQuality));
     }
 
-    private void StartWallpaper(WallpaperSelection selection, bool restoring = false)
+    private void StartWallpaper(WallpaperSelection selection, bool restoring = false, bool startPaused = false)
     {
         var item = selection.Item;
-        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality,
-            (PlaybackPauseMode)PauseModeCombo.SelectedIndex);
+        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality, startPaused);
         _wallpaper?.Dispose();
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
@@ -530,7 +529,7 @@ public partial class MainWindow : Window
 
         UpdatePlaybackControls();
         ApplyImageAdjustments();
-        StatusText.Text = $"Conectando a {item.Name}.";
+        StatusText.Text = startPaused ? "Live pausada" : $"Conectando a {item.Name}.";
         UpdateLocationInfo();
     }
 
@@ -688,7 +687,7 @@ public partial class MainWindow : Window
 
     private void StartPlaylist_Click(object sender, RoutedEventArgs e)
     {
-        if ((((sender as FrameworkElement)?.DataContext as CategoryTile)?.Playlist ?? _browsedPlaylist) is not { } playlist)
+        if ((sender as FrameworkElement)?.DataContext is not CategoryTile { Playlist: { } playlist })
             return;
 
         _activePlaylist = playlist;
@@ -832,42 +831,18 @@ public partial class MainWindow : Window
 
     private void Navigation_Checked(object sender, RoutedEventArgs e)
     {
-        if (CatalogHeading is null || CatalogFilters is null || QualityControls is null)
+        if (LiveBrowser is null || CategoryGallery is null || QualityControls is null)
             return;
 
-        if (CatalogNav.IsChecked == true)
-        {
-            ShowCategoryGallery();
-            return;
-        }
-
-        ShowLiveBrowser(showFilters: false);
-        RefreshCatalog();
+        bool showCatalog = CatalogNav.IsChecked == true;
+        _expandedTile?.Collapse();
+        CategoryGallery.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
+        LiveBrowser.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
+        if (!showCatalog) RefreshCatalog();
+        UpdatePlaybackControls();
     }
 
     private void OpenCatalog_Click(object sender, RoutedEventArgs e) => CatalogNav.IsChecked = true;
-
-    private void BackToCategories_Click(object sender, RoutedEventArgs e) => ShowCategoryGallery();
-
-    private void ShowCategoryGallery()
-    {
-        LiveBrowser.Visibility = Visibility.Collapsed;
-        CategoryGallery.Visibility = Visibility.Visible;
-        QualityControls.Visibility = Visibility.Collapsed;
-        UpdatePlaybackControls();
-    }
-
-    private void ShowLiveBrowser(bool showFilters)
-    {
-        CategoryGallery.Visibility = Visibility.Collapsed;
-        LiveBrowser.Visibility = Visibility.Visible;
-        CatalogFilters.Visibility = showFilters ? Visibility.Visible : Visibility.Collapsed;
-        WeatherFilterControls.Visibility = _browsedPlaylist is null ? Visibility.Visible : Visibility.Collapsed;
-        StartPlaylistButton.Visibility = showFilters && _browsedPlaylist is not null ? Visibility.Visible : Visibility.Collapsed;
-        BackToCategoriesButton.Visibility = CatalogFilters.Visibility;
-        QualityControls.Visibility = Visibility.Visible;
-        UpdatePlaybackControls();
-    }
 
     private void Window_MouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
@@ -986,41 +961,6 @@ public partial class MainWindow : Window
         tile.LocalTime.Text = localTime is null ? "" : $"Hora local · {localTime}";
     }
 
-    private void CategoryTile_Click(object sender, RoutedEventArgs e)
-    {
-        var tile = (sender as System.Windows.Controls.Button)?.DataContext as CategoryTile;
-        if (tile?.Playlist is { } playlist)
-        {
-            BrowsePlaylist(playlist);
-            return;
-        }
-
-        bool leavingPlaylist = _browsedPlaylist is not null;
-        _browsedPlaylist = null;
-        string category = tile?.Name ?? "Todas";
-        if (leavingPlaylist || !string.Equals(CategoryCombo.SelectedItem as string, category, StringComparison.Ordinal))
-        {
-            SearchBox.Clear();
-            WeatherCombo.SelectedIndex = 0;
-            CategoryCombo.SelectedItem = category;
-        }
-
-        ShowLiveBrowser(showFilters: true);
-        RefreshCatalog();
-        CatalogList.Focus();
-    }
-
-    private void BrowsePlaylist(WeatherPlaylist playlist)
-    {
-        _browsedPlaylist = playlist;
-        SearchBox.Clear();
-        CategoryCombo.SelectedIndex = 0;
-        WeatherCombo.SelectedIndex = 0;
-        ShowLiveBrowser(showFilters: true);
-        RefreshCatalog();
-        StartPlaylistButton.Focus();
-    }
-
     private HashSet<string> ReadFavorites()
     {
         string[]? ids;
@@ -1057,11 +997,18 @@ public partial class MainWindow : Window
 
     private void RestoreFromTray()
     {
+        if (_exitRequested) return;
+        if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized)
             WindowState = _restoreState;
 
-        Show();
-        Activate();
+        if (!Activate() && !Topmost)
+        {
+            Topmost = true;
+            Activate();
+            Topmost = false;
+        }
+        Focus();
     }
 
     protected override void OnStateChanged(EventArgs e)

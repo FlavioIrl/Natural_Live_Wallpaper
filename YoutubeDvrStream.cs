@@ -70,6 +70,7 @@ internal sealed class YoutubeDvrStream : IDisposable
         {
             lifetime.Cancel();
             if (producer is not null) await producer.ConfigureAwait(false);
+            while (blocks.Reader.TryRead(out _)) { }
             _listener.Stop();
         }
     }

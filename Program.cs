@@ -35,7 +35,7 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
     public System.Windows.Media.ImageSource? CoverSource { get; set; }
 
     [JsonIgnore]
-    public string DisplayMeta => $"{Category} · {Region}";
+    public string DisplayMeta => $"{Category} · {Region}" + (Supports4K ? " · 4K" : "");
 
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
@@ -51,6 +51,12 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
 
     [JsonPropertyName("category")]
     public string Category { get; set; } = "";
+
+    [JsonPropertyName("supports4K")]
+    public bool Supports4K { get; set; }
+
+    [JsonPropertyName("isVideo")]
+    public bool IsVideo { get; set; }
 
     [JsonPropertyName("region")]
     public string Region { get; set; } = "";

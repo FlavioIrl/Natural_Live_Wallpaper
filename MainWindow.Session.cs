@@ -7,8 +7,8 @@ namespace NaturalLifeWallpaper;
 public partial class MainWindow
 {
     private sealed record SessionSettings(string? LiveId = null, string? Playlist = null,
-        int Quality = 0, int Brightness = 0, int Contrast = 5, int Saturation = 5,
-        bool Stabilize = false, bool ShowInfo = true, bool PauseAll = false, int? PauseMode = null,
+        bool Use4K = false, int Brightness = 0, int Contrast = 5, int Saturation = 5,
+        bool Stabilize = false, bool ShowInfo = true,
         bool SmoothEdges = true);
 
     private string SessionPath => Path.Combine(Path.GetDirectoryName(_favoritesPath)!, "session.json");
@@ -30,14 +30,13 @@ public partial class MainWindow
             StatusText.Text = "Não foi possível ler a sessão anterior.";
         }
 
-        QualityCombo.SelectedIndex = Math.Clamp(settings.Quality, 0, 2);
+        QualityCombo.SelectedIndex = settings.Use4K ? 1 : 0;
         BrightnessSlider.Value = Math.Clamp(settings.Brightness, -100, 100);
         ContrastSlider.Value = Math.Clamp(settings.Contrast, -100, 100);
         SaturationSlider.Value = Math.Clamp(settings.Saturation, -100, 100);
         StabilizeCheckBox.IsChecked = settings.Stabilize;
         SmoothEdgesCheckBox.IsChecked = settings.SmoothEdges;
         WallpaperInfoCheckBox.IsChecked = settings.ShowInfo;
-        PauseModeCombo.SelectedIndex = settings.PauseMode is >= 0 and <= 2 ? settings.PauseMode.Value : settings.PauseAll ? 1 : 2;
         _savedSession = settings;
         _requestedLiveId = settings.LiveId;
         var item = _items.FirstOrDefault(candidate => candidate.Id == settings.LiveId);
@@ -61,8 +60,7 @@ public partial class MainWindow
         }
 
         _sessionLoaded = true;
-        QualityCombo.SelectionChanged += (_, _) => SaveSession();
-        PauseModeCombo.SelectionChanged += SessionOptionChanged;
+        QualityCombo.SelectionChanged += QualityModeChanged;
         SmoothEdgesCheckBox.Checked += SmoothEdges_Changed;
         SmoothEdgesCheckBox.Unchecked += SmoothEdges_Changed;
         foreach (var toggle in new[] { StabilizeCheckBox, WallpaperInfoCheckBox })
@@ -73,20 +71,37 @@ public partial class MainWindow
         _clock.Start();
     }
 
-    private void SessionOptionChanged(object sender, RoutedEventArgs e)
+    private void SessionOptionChanged(object sender, RoutedEventArgs e) => SaveSession();
+
+    private void QualityModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (_wallpaper is not null)
-            _wallpaper.PauseMode = (PlaybackPauseMode)PauseModeCombo.SelectedIndex;
+        if (QualityCombo.SelectedIndex == 1 && !Confirm4KMode())
+        {
+            QualityCombo.SelectedIndex = 0;
+            return;
+        }
         SaveSession();
+    }
+
+    private bool Confirm4KMode()
+    {
+        var dialog = new Quality4KDialog();
+        if (IsVisible) dialog.Owner = this;
+        else
+        {
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            dialog.Topmost = true;
+        }
+        return dialog.ShowDialog() == true;
     }
 
     private void SaveSession()
     {
         if (!_sessionLoaded) return;
         var settings = new SessionSettings(_requestedLiveId, _activePlaylist?.ToString(),
-            QualityCombo.SelectedIndex, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
+            QualityCombo.SelectedIndex == 1, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
             (int)SaturationSlider.Value, StabilizeCheckBox.IsChecked == true,
-            WallpaperInfoCheckBox.IsChecked == true, PauseModeCombo.SelectedIndex == 1, PauseModeCombo.SelectedIndex,
+            WallpaperInfoCheckBox.IsChecked == true,
             SmoothEdgesCheckBox.IsChecked == true);
         if (settings == _savedSession) return;
 
