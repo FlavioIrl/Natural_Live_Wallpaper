@@ -6,9 +6,12 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ![Papel de parede ao vivo de Kabukichō, em Tóquio, com horário local e temperatura](docs/screenshots/toquio.png)
 
-## Instalação
+## Opções de download
 
-[Baixe o instalador da Beta 2 para Windows](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.2/NaturalLifeWallpaper-0.1.0-beta.2-win-x64.exe). Ele é compatível com **Windows 10 22H2 (o Windows 11 segue com um defeito de identificação de wallpaper)**. Se estiver atualizando, saia do app pela bandeja antes de executar o instalador. [Veja as notas da Beta 2](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/tag/v0.1.0-beta.2)
+- [Beta 3 para Windows 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.3/NaturalLifeWallpaper-0.1.0-beta.3-win-x64.exe) — versão de teste com ajuste para exibir o wallpaper atrás dos ícones. A correção ainda precisa ser validada no Windows 11.
+- [Beta 2 para Windows 10 22H2 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.2/NaturalLifeWallpaper-0.1.0-beta.2-win-x64.exe) — versão anterior.
+
+Se estiver atualizando, saia do app pela bandeja antes de executar o instalador. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases)
 
 ## Reprodução e desempenho
 
