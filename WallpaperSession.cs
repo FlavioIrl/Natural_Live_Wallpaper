@@ -167,6 +167,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _failure = exception.Message;
             ReleasePlayer();
         }
+        catch (Exception exception) when (exception is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            System.Diagnostics.Trace.TraceError("Falha ao carregar o player: {0}", exception);
+            _failure = "Não foi possível carregar o player de vídeo. Reinstale o aplicativo com o instalador mais recente.";
+            ReleasePlayer();
+        }
     }
 
     private MpvPlayer CreatePlayer()

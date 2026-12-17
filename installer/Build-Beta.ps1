@@ -27,6 +27,19 @@ $deno = Get-VerifiedFile 'deno-2.9.9.zip' 'https://github.com/denoland/deno/rele
 Expand-Archive $deno $payload -Force
 $notices = Join-Path $payload 'Licenses'
 New-Item -ItemType Directory -Force $notices | Out-Null
+$vulkanArchiveName = 'VulkanRT-X64-1.4.363.0-Components'
+$vulkanArchive = Get-VerifiedFile "$vulkanArchiveName.zip" 'https://sdk.lunarg.com/sdk/download/1.4.363.0/windows/vulkan-runtime-components.zip' 'a25a927aa8b9f0371048f1861cf88ac3b9bc9b1fb332c42d897c8ab32695769a'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$vulkanZip = [IO.Compression.ZipFile]::OpenRead($vulkanArchive)
+try {
+    # libmpv imports the Vulkan loader even when playback uses Direct3D or software.
+    $loader = $vulkanZip.GetEntry("$vulkanArchiveName/x64/vulkan-1.dll")
+    $license = $vulkanZip.GetEntry("$vulkanArchiveName/VulkanRT-License.txt")
+    if (!$loader -or !$license) { throw 'Pacote Vulkan sem DLL x64 ou licença.' }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($loader, (Join-Path $payload 'vulkan-1.dll'), $true)
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($license, (Join-Path $notices 'vulkan.txt'), $true)
+}
+finally { $vulkanZip.Dispose() }
 foreach ($entry in @{
     'mpv.txt' = 'https://raw.githubusercontent.com/mpv-player/mpv/bcde6b93c/Copyright'
     'yt-dlp.txt' = 'https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/LICENSE'
