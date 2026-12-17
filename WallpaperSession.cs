@@ -23,6 +23,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private bool _youtubeDvrFailed;
     private D3D11Wallpaper? _d3d11;
     private bool _d3d11Failed;
+    private bool _softwareDecode;
     private Size _renderedSize;
     private Bitmap? _frame;
     private IntPtr _pixels;
@@ -170,19 +171,35 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private MpvPlayer CreatePlayer()
     {
-        if (!stabilize && !_d3d11Failed)
+        bool needsComposition = _windows.Any(window => window.UsesComposition);
+        _softwareDecode = stabilize;
+        if ((!stabilize || needsComposition) && !_d3d11Failed)
         {
             try
             {
                 _d3d11 = new D3D11Wallpaper();
-                return new MpvPlayer(false, quality, QueueFrame, _d3d11.Device, loopVideo: isVideo,
-                    useFirefoxSession: useFirefoxSession);
+                try
+                {
+                    return new MpvPlayer(stabilize, quality, QueueFrame, stabilize ? IntPtr.Zero : _d3d11.Device,
+                        loopVideo: isVideo, useFirefoxSession: useFirefoxSession);
+                }
+                catch (InvalidOperationException) when (needsComposition && !stabilize)
+                {
+                    // Keep DirectComposition available if mpv cannot render directly into D3D11.
+                    _softwareDecode = true;
+                    return new MpvPlayer(false, quality, QueueFrame, loopVideo: isVideo,
+                        useFirefoxSession: useFirefoxSession);
+                }
             }
             catch (Exception error) when (error is SharpGenException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
             {
                 FallBackToSoftware(error);
             }
         }
+        if (needsComposition)
+            throw new InvalidOperationException("Não foi possível iniciar a saída gráfica para o desktop do Windows 11.");
+
+        _softwareDecode = true;
         return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo,
             useFirefoxSession: useFirefoxSession);
     }
@@ -223,7 +240,13 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             double scale = Math.Min(1, Math.Max((double)target.Width / source.Width, (double)target.Height / source.Height));
             var size = new Size(Math.Max(1, (int)Math.Round(source.Width * scale)),
                 Math.Max(1, (int)Math.Round(source.Height * scale)));
-            if (_d3d11 is not null)
+            if (_d3d11 is not null && _softwareDecode)
+            {
+                if (_frame?.Size != size) CreateFrame(size);
+                player.RenderFrame(_pixels, size, _stride);
+                if (ready) _d3d11.DrawSoftware(_pixels, _stride, size, _color, _windows, _smoothEdges);
+            }
+            else if (_d3d11 is not null)
                 _d3d11.Draw(player, size, _color, _windows, ready, _smoothEdges);
             else
                 DrawSoftwareFrame(player, size, ready);
@@ -241,7 +264,13 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
         catch (Exception exception) when (_d3d11 is not null && exception is (SharpGenException or InvalidOperationException))
         {
-            FallBackToSoftware(exception);
+            if (_windows.Any(window => window.UsesComposition))
+            {
+                _failure = "Não foi possível exibir o vídeo na camada de desktop do Windows 11. " + exception.Message;
+                ReleasePlayer();
+            }
+            else
+                FallBackToSoftware(exception);
         }
         catch (InvalidOperationException exception)
         {

@@ -307,9 +307,7 @@ public partial class MainWindow : Window
             var computerTime = DateTimeOffset.Now;
             var locationTime = LocalDateTimeFor(item, computerTime);
             var clockTime = locationTime ?? computerTime;
-            string date = locationTime.HasValue
-                ? clockTime.ToString("dd MMM", Portuguese)
-                : clockTime.ToString("dddd", Portuguese) + (item.IsVideo ? "" : " · Hora do computador");
+            string date = clockTime.ToString(locationTime.HasValue ? "dd MMM" : "dddd", Portuguese);
             var weather = WeatherFor(item);
             overlay = new(item.DisplayPrimary ?? item.Name, item.DisplaySecondary, clockTime.ToString("HH:mm", Portuguese),
                 date, weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
@@ -630,9 +628,7 @@ public partial class MainWindow : Window
         {
             _recoveryCategory = null;
             ConfirmWallpaper();
-            StatusText.Text = _restoringWallpaper
-                ? $"{item.Name} restaurada"
-                : $"{item.Name} aplicada";
+            StatusText.Text = "Em reprodução";
         }
     }
 
