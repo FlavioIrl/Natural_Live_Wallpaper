@@ -8,6 +8,7 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
+- [Beta 4 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.4/NaturalLifeWallpaper-0.1.0-beta.4-win-x64.exe) — versão de teste com a dependência do player incluída no instalador.
 - [Beta para Windows 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.3/NaturalLifeWallpaper-0.1.0-beta.3-win-x64.exe) — versão de teste com ajuste para exibir o wallpaper atrás dos ícones. A correção ainda precisa ser validada no Windows 11.
 - [Beta 2 para Windows 10 22H2 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.2/NaturalLifeWallpaper-0.1.0-beta.2-win-x64.exe) — versão anterior.
 
