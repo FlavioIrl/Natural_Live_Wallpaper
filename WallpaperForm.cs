@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
@@ -336,11 +336,14 @@ internal sealed class WallpaperForm : Form
             SendMessageTimeout(programManager, WorkerWMessage, new IntPtr(0xD), new IntPtr(1),
                 SendMessageTimeoutFlags, 1000, out _);
 
-            // Newer Windows 11 desktops keep the icon view inside Progman.
-            if ((GetWindowLongPtr(programManager, ExtendedStyleIndex).ToInt64() & NoRedirectionBitmap) != 0)
-                insertAfter = FindWindowEx(programManager, IntPtr.Zero, "SHELLDLL_DefView", null);
-
-            IntPtr host = insertAfter != IntPtr.Zero ? programManager : FindWallpaperHost();
+            IntPtr host = FindDesktopHost(programManager, out insertAfter);
+            if (host == IntPtr.Zero)
+            {
+                // Explorer builds with the older layout can respond to the original message form.
+                SendMessageTimeout(programManager, WorkerWMessage, IntPtr.Zero, IntPtr.Zero,
+                    SendMessageTimeoutFlags, 1000, out _);
+                host = FindDesktopHost(programManager, out insertAfter);
+            }
             if (host == IntPtr.Zero)
                 throw new InvalidOperationException("Não foi possível localizar a camada de wallpaper do desktop.");
 
@@ -380,6 +383,25 @@ internal sealed class WallpaperForm : Form
                 throw new InvalidOperationException("Não foi possível posicionar a janela de wallpaper.");
         }
 
+        private static IntPtr FindDesktopHost(IntPtr programManager, out IntPtr insertAfter)
+        {
+            IntPtr iconView = FindWindowEx(programManager, IntPtr.Zero, "SHELLDLL_DefView", null);
+            bool raisedDesktop =
+                (GetWindowLongPtr(programManager, ExtendedStyleIndex).ToInt64() & NoRedirectionBitmap) != 0;
+            // Some Windows 11 shells expose the raised layout without the expected style bit.
+            // A WorkerW and the icon view under the same Progman identify that layout.
+            if (iconView != IntPtr.Zero &&
+                (raisedDesktop || (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) &&
+                 FindWindowEx(programManager, iconView, "WorkerW", null) != IntPtr.Zero)))
+            {
+                insertAfter = iconView;
+                return programManager;
+            }
+
+            insertAfter = IntPtr.Zero;
+            return FindWallpaperHost();
+        }
+
         private static IntPtr FindWallpaperHost()
         {
             IntPtr workerWindow = IntPtr.Zero;
@@ -389,8 +411,16 @@ internal sealed class WallpaperForm : Form
                 if (shellView == IntPtr.Zero)
                     return true;
 
-                workerWindow = FindWindowEx(IntPtr.Zero, topLevelWindow, "WorkerW", null);
-                return false;
+                IntPtr next = topLevelWindow;
+                while ((next = FindWindowEx(IntPtr.Zero, next, "WorkerW", null)) != IntPtr.Zero)
+                {
+                    if (FindWindowEx(next, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero)
+                    {
+                        workerWindow = next;
+                        return false;
+                    }
+                }
+                return true;
             }, IntPtr.Zero);
             return workerWindow;
         }

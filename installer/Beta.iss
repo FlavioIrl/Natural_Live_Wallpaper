@@ -7,9 +7,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19045
+MinVersion={#MinimumWindows}
 OutputDir=..\bin\installer
-OutputBaseFilename=NaturalLifeWallpaper-{#BetaVersion}-win-x64
+OutputBaseFilename=NaturalLifeWallpaper-{#BetaVersion}-{#WindowsTarget}-x64
 SetupIconFile=..\Assets\montanha.ico
 UninstallDisplayIcon={app}\NaturalLifeWallpaper.exe
 Compression=lzma2/fast
@@ -33,3 +33,16 @@ Name: "{userprograms}\Natural Life Wallpaper"; Filename: "{app}\NaturalLifeWallp
 
 [Run]
 Filename: "{app}\NaturalLifeWallpaper.exe"; Description: "Abrir Natural Life Wallpaper"; Flags: nowait postinstall skipifsilent
+
+#ifdef Windows10Only
+[Code]
+function InitializeSetup(): Boolean;
+var
+  Windows: TWindowsVersion;
+begin
+  GetWindowsVersionEx(Windows);
+  Result := (Windows.Major = 10) and (Windows.Minor = 0) and (Windows.Build < 22000);
+  if not Result then
+    MsgBox('Use o instalador do Windows 11 neste computador.', mbError, MB_OK);
+end;
+#endif

@@ -1,4 +1,4 @@
-﻿param([string]$Compiler)
+﻿param([string]$Compiler, [string]$LocalNotices)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 if (!$Compiler) {
@@ -45,7 +45,13 @@ foreach ($entry in @{
     'yt-dlp.txt' = 'https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/LICENSE'
     'deno.txt' = 'https://raw.githubusercontent.com/denoland/deno/v2.9.9/LICENSE.md'
 }.GetEnumerator()) {
-    Invoke-WebRequest -UseBasicParsing $entry.Value -OutFile (Join-Path $notices $entry.Key)
+    if ($LocalNotices) {
+        Copy-Item -LiteralPath (Join-Path $LocalNotices $entry.Key) -Destination (Join-Path $notices $entry.Key)
+    } else {
+        Invoke-WebRequest -UseBasicParsing $entry.Value -OutFile (Join-Path $notices $entry.Key)
+    }
 }
-& $Compiler /Qp "/DPayload=$payload" "/DBetaVersion=$version" (Join-Path $PSScriptRoot 'Beta.iss')
+& $Compiler /Q "/DPayload=$payload" "/DBetaVersion=$version" /DMinimumWindows=10.0.19045 /DWindowsTarget=win10 /DWindows10Only (Join-Path $PSScriptRoot 'Beta.iss')
+if ($LASTEXITCODE) { throw 'Falha no instalador Windows 10.' }
+& $Compiler /Q "/DPayload=$payload" "/DBetaVersion=$version" /DMinimumWindows=10.0.22000 /DWindowsTarget=win11 (Join-Path $PSScriptRoot 'Beta.iss')
 if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador.' }

@@ -6,6 +6,22 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ![Papel de parede ao vivo de Kabukichō, em Tóquio, com horário local e temperatura](docs/screenshots/toquio.png)
 
+## Teste 1.3.2: Windows 10 e 11
+
+Esta versão testa um ajuste na detecção da camada da área de trabalho. Os dois instaladores foram compilados; o vídeo atrás dos ícones ainda precisa ser validado em um PC com Windows 11.
+
+- Windows 10 22H2 x64: `NaturalLifeWallpaper-1.3.2-win10-x64.exe`.
+- Windows 11 x64: `NaturalLifeWallpaper-1.3.2-win11-x64.exe`.
+
+Para gerar ambos no Windows, execute `.\installer\Build-Beta.ps1` com o SDK .NET 10 e o Inno Setup 6. Os arquivos saem em `bin/installer`.
+
+1. Se o app estiver aberto, encerre-o pelo ícone na bandeja.
+2. Instale o pacote da sua versão do Windows e escolha uma live que esteja funcionando.
+3. Confira se o vídeo aparece atrás dos ícones e se eles continuam clicáveis.
+4. Se falhar, anote a mensagem de erro ou o que apareceu na tela, a live e a compilação exibida no `winver`.
+
+O download 1.3.1 abaixo é anterior a este teste.
+
 ## Opções de download
 
 - [Baixar Natural Life Wallpaper 1.3.1 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.1/NaturalLifeWallpaper-1.3.1-win-x64.exe) — versão de teste.
