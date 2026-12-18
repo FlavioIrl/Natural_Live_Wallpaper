@@ -17,7 +17,7 @@
             <RowDefinition Height="46"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="52"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="176"/>
@@ -450,7 +450,14 @@
         </Border>
 
         <Border Grid.Row="3" Grid.ColumnSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-            <DockPanel Margin="19,0,13,0">
+            <DockPanel>
+                <Border x:Name="GraphicsFallbackNotice" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="#302820" BorderBrush="#665137" BorderThickness="0,0,0,1" Padding="19,8">
+                    <TextBlock x:Name="GraphicsFallbackNoticeText" Foreground="#FFD797" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               Text="Falha na aceleração gráfica. O wallpaper está usando a CPU e pode consumir mais processamento."/>
+                </Border>
+                <DockPanel Margin="19,0,13,0" MinHeight="51">
                 <Button x:Name="StopButton" DockPanel.Dock="Right" Content="Parar wallpaper"
                         VerticalAlignment="Center" Padding="10,4" IsEnabled="False" Click="StopButton_Click"/>
                 <StackPanel x:Name="QualityControls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -469,6 +476,7 @@
                     <TextBlock x:Name="PlayingName" FontWeight="SemiBold" MaxWidth="210" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                     <TextBlock x:Name="StatusText" Foreground="{StaticResource Muted}"/>
                 </StackPanel>
+                </DockPanel>
             </DockPanel>
         </Border>
     </Grid>

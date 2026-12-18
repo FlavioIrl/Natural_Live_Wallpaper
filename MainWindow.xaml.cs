@@ -633,6 +633,7 @@ public partial class MainWindow : Window
         _wallpaperReady = false;
         _restoringWallpaper = false;
         VideoResolutionText.Text = "";
+        UpdateGraphicsFallbackNotice();
     }
 
     private void StopPlaylist()
@@ -643,8 +644,19 @@ public partial class MainWindow : Window
         UpdatePlaybackControls();
     }
 
+    private void UpdateGraphicsFallbackNotice()
+    {
+        var next = _wallpaper?.UsesSoftwareFallback == true ? Visibility.Visible : Visibility.Collapsed;
+        if (GraphicsFallbackNotice.Visibility == next) return;
+        GraphicsFallbackNotice.Visibility = next;
+        if (next == Visibility.Visible)
+            System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(GraphicsFallbackNoticeText)?
+                .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
     private void UpdatePlaybackAppearance()
     {
+        UpdateGraphicsFallbackNotice();
         bool applied = _wallpaperItem is not null && _wallpaper is not null;
         bool visible = applied && _wallpaper!.IsSuspended == false && VideoResolutionText.Text.Length > 0;
         PlaybackLight.Fill = (System.Windows.Media.Brush)FindResource(visible ? "Accent" : "Muted");

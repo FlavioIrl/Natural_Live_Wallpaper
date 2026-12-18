@@ -79,6 +79,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     public bool HasTimedOut => _loadDeadline is { } deadline && DateTimeOffset.UtcNow >= deadline;
     public bool IsBuffering => !IsSuspended && _player?.IsBuffering == true;
+    public bool UsesSoftwareFallback => _d3d11Failed && _d3d11 is null && _failure is null &&
+        (_player is not null || IsSuspended);
 
     public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality,
         bool startPaused = false, bool useFirefoxSession = false)
