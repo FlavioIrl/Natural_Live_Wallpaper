@@ -10,8 +10,8 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 Esta versão testa um ajuste na detecção da camada da área de trabalho. Os dois instaladores foram compilados; o vídeo atrás dos ícones ainda precisa ser validado em um PC com Windows 11.
 
-- Windows 10 22H2 x64: `NaturalLifeWallpaper-1.3.2-win10-x64.exe`.
-- Windows 11 x64: `NaturalLifeWallpaper-1.3.2-win11-x64.exe`.
+- [Baixar Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.2-teste/NaturalLifeWallpaper-1.3.2-win10-x64.exe).
+- [Baixar Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.2-teste/NaturalLifeWallpaper-1.3.2-win11-x64.exe).
 
 Para gerar ambos no Windows, execute `.\installer\Build-Beta.ps1` com o SDK .NET 10 e o Inno Setup 6. Os arquivos saem em `bin/installer`.
 
