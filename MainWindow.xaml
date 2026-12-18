@@ -16,24 +16,25 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="46"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="52"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="152"/>
+            <ColumnDefinition Width="176"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="3" Panel.ZIndex="-3" IsHitTestVisible="False">
+        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="4" Panel.ZIndex="-3" IsHitTestVisible="False">
             <Rectangle.Fill><RadialGradientBrush Center=".22,.13" GradientOrigin=".22,.13" RadiusX=".42" RadiusY=".55">
                 <GradientStop Color="#664C565B" Offset="0"/><GradientStop Color="#00A7AAB2" Offset="1"/>
             </RadialGradientBrush></Rectangle.Fill>
         </Rectangle>
-        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="3" Panel.ZIndex="-3" IsHitTestVisible="False">
+        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="4" Panel.ZIndex="-3" IsHitTestVisible="False">
             <Rectangle.Fill><RadialGradientBrush Center=".89,.40" GradientOrigin=".89,.40" RadiusX=".35" RadiusY=".47">
                 <GradientStop Color="#65486062" Offset="0"/><GradientStop Color="#00AFBAC0" Offset="1"/>
             </RadialGradientBrush></Rectangle.Fill>
         </Rectangle>
-        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="3" Panel.ZIndex="-3" IsHitTestVisible="False">
+        <Rectangle Grid.ColumnSpan="2" Grid.RowSpan="4" Panel.ZIndex="-3" IsHitTestVisible="False">
             <Rectangle.Fill><RadialGradientBrush Center=".30,.96" GradientOrigin=".30,.96" RadiusX=".52" RadiusY=".33">
                 <GradientStop Color="#663A4150" Offset="0"/><GradientStop Color="#00777F90" Offset="1"/>
             </RadialGradientBrush></Rectangle.Fill>
@@ -57,6 +58,8 @@
                          IsChecked="True" Checked="Navigation_Checked"/>
             <RadioButton x:Name="CatalogNav" GroupName="Catalog" Style="{StaticResource Nav}" Content="Catálogo" Tag="&#xE8FD;"
                          Checked="Navigation_Checked"/>
+            <RadioButton x:Name="SettingsNav" GroupName="Catalog" Style="{StaticResource Nav}"
+                         Content="Configurações" Tag="&#xE713;" Checked="Navigation_Checked"/>
         </StackPanel>
 
             <Border x:Name="SidebarScenery" IsHitTestVisible="False">
@@ -152,9 +155,6 @@
                                 <ComboBoxItem Content="Chuva ou nublado"/>
                             </ComboBox>
                         </StackPanel>
-                        <CheckBox x:Name="Gallery4KFilter" Content="Só 4K" VerticalAlignment="Bottom"
-                                  Margin="12,0,0,8" ToolTip="Mostrar as fontes com 4K verificado"
-                                  Checked="GalleryKind_Changed" Unchecked="GalleryKind_Changed"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock x:Name="GallerySearchLabel" Text="Buscar câmera ou cidade" FontSize="12"
@@ -197,7 +197,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <local:LiveTile Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" ApplyRequested="ApplyTile_Click"/>
+                                                <local:LiveTile Loaded="LiveTile_Loaded" Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" SaveRequested="SaveLive_Click" ApplyRequested="ApplyTile_Click"/>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -235,71 +235,34 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition x:Name="DetailsColumn" Width="285"/>
             </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <Border Style="{StaticResource Panel}" Margin="0,0,15,0">
-                <Grid>
-                    <Border x:Name="HeroPhoto" CornerRadius="15"/>
-                    <Border CornerRadius="15">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#00080D0C" Offset="0"/>
-                                <GradientStop Color="#00080D0C" Offset=".28"/>
-                                <GradientStop Color="#05080D0C" Offset=".46"/>
-                                <GradientStop Color="#FA080D0C" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border x:Name="LiveBadge" Background="#B0101214" BorderThickness="1" BorderBrush="#50777B80"
-                            CornerRadius="15" Padding="11,5"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
-                        <TextBlock DataContext="{Binding SelectedItem, ElementName=CatalogList}" Style="{StaticResource StreamBadge}"/>
-                    </Border>
-                    <StackPanel VerticalAlignment="Bottom" Margin="23,0,23,23">
-                        <TextBlock x:Name="PreviewLocation" FontSize="36" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="PreviewMeta" Foreground="#E1E3E5" Margin="0,4,0,0"/>
-                        <Button Visibility="{Binding Visibility, ElementName=LiveBadge}" Click="ApplyButton_Click"
-                                Background="#CC405953" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"
-                                HorizontalAlignment="Left" Margin="0,16,0,0" Padding="14,9">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="ApplyLabel" Text="Aplicar wallpaper"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="OpenCatalogButton" Content="Explorar catálogo" Click="OpenCatalog_Click"
-                                Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"
-                                Background="#CC405953" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border x:Name="DetailsPanel" Grid.Column="1" Style="{StaticResource Panel}" Padding="{StaticResource PanelInset}">
-                <TabControl Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch"><TabItem Header="Informações">
+            <Border x:Name="DetailsPanel" Grid.Column="1" Style="{StaticResource Panel}" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="72"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border x:Name="DetailPhoto" Height="65" CornerRadius="8"/>
-                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="LocationTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="LocationMeta" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
+                    <Grid Height="124">
+                        <Border x:Name="HeroPhoto" CornerRadius="9"/>
+                        <Border x:Name="LiveBadge" Background="#D0101214" CornerRadius="8" Padding="7,3"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                            <TextBlock DataContext="{Binding SelectedItem, ElementName=CatalogList}" Style="{StaticResource StreamBadge}"/>
+                        </Border>
+                        <Button x:Name="FavoriteButton" Click="FavoriteButton_Click" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Background="#E01B2421" FontFamily="Segoe UI Symbol" FontSize="15"
+                                Width="44" Height="36" Padding="0" Margin="8"/>
                     </Grid>
-                    <TextBlock Text="{Binding SelectedItem.Availability, ElementName=CatalogList}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    <TextBlock x:Name="LocationDescription" Foreground="{StaticResource Muted}"
-                               TextWrapping="Wrap" Margin="0,12,0,13"/>
-                    <TextBlock x:Name="WeatherDetails" Foreground="{StaticResource TextBrush}" FontSize="12"
-                               TextWrapping="Wrap" Margin="0,0,0,10"/>
-                    <Button x:Name="FavoriteButton" Content="☆  Favoritar" Click="FavoriteButton_Click"/>
-                    </StackPanel></TabItem><TabItem Header="Ajustes"><StackPanel>
-                    <TextBlock FontWeight="SemiBold" Margin="0,0,0,9">
-                        <Run Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Accent}"/><Run Text="  Ajustes de imagem"/>
-                    </TextBlock>
+                    <TextBlock x:Name="PreviewLocation" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    <TextBlock x:Name="PreviewMeta" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" Width="36" Padding="0" Margin="6,0,0,0" Click="SaveLive_Click"
+                                Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" ToolTip="Remover das salvas" AutomationProperties.Name="Remover das salvas"/>
+                        <Button Click="ApplyButton_Click" Background="#CC405953" FontWeight="SemiBold">
+                            <TextBlock x:Name="ApplyLabel" Text="Aplicar wallpaper"/>
+                        </Button>
+                    </DockPanel>
+                    <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
+                    <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Width="36" Height="32" Padding="0" Click="ResetButton_Click"
+                                Content="&#xE777;" FontFamily="Segoe MDL2 Assets" ToolTip="Restaurar ajustes de imagem" AutomationProperties.Name="Restaurar ajustes de imagem"/>
+                        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Ajustes de imagem"/>
+                    </DockPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="75"/>
@@ -327,42 +290,32 @@
                         <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Value, ElementName=SaturationSlider}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
-                    <Button Content="↺  Restaurar padrão" Margin="0,10,0,0" Click="ResetButton_Click"/>
-                    <CheckBox x:Name="SmoothEdgesCheckBox" Content="Suavizar bordas ao ampliar" IsChecked="True"
-                              Foreground="{StaticResource Muted}" Margin="0,10,0,0"
-                              ToolTip="Suaviza levemente os contornos do vídeo ampliado com Direct3D 11."/>
-                    <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
-                    <TextBlock Text="Configurações" FontWeight="SemiBold"/>
-                    <CheckBox x:Name="StabilizeCheckBox" Content="Estabilização experimental"
-                              Foreground="{StaticResource Muted}" Margin="0,12,0,0"/>
                     <CheckBox x:Name="WallpaperInfoCheckBox" Content="Local, hora e clima no wallpaper"
                               Foreground="{StaticResource Muted}" Margin="0,9,0,0" IsChecked="True"
                               Checked="WallpaperInfo_Changed" Unchecked="WallpaperInfo_Changed"/>
                 </StackPanel>
-                </TabItem></TabControl>
+                </ScrollViewer>
             </Border>
 
-            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,15,0,0">
+            <Grid Margin="0,0,15,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <DockPanel Margin="0,0,0,11">
-                    <StackPanel x:Name="CatalogPaging" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
-                                Margin="8,0,0,0" Visibility="Collapsed">
-                        <Button x:Name="PreviousPageButton" Content="‹" Padding="8,4"
-                                AutomationProperties.Name="Página anterior" Click="PreviousPage_Click"/>
-                        <Button x:Name="NextPageButton" Content="›" Padding="8,4" Margin="4,0,0,0"
-                                AutomationProperties.Name="Próxima página" Click="NextPage_Click"/>
-                    </StackPanel>
-                    <TextBlock VerticalAlignment="Center" Text="Suas lives favoritas"
-                               FontSize="23" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <DockPanel Margin="0,0,0,14">
+                    <Button DockPanel.Dock="Right" Content="Explorar catálogo" Click="OpenCatalog_Click" Margin="12,0,0,0"/>
+                    <TextBlock Text="Lives salvas" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
-                <ListBox x:Name="CatalogList" SizeChanged="CatalogList_SizeChanged" Grid.Row="1" SelectionChanged="CatalogList_SelectionChanged"
+                <StackPanel x:Name="EmptySavedLives" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+                    <TextBlock Text="Nenhuma live salva ainda" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                    <TextBlock Text="Abra o catálogo e use Salvar nas lives que quiser guardar." Foreground="{StaticResource Muted}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
+                </StackPanel>
+                <ListBox x:Name="CatalogList" Grid.Row="1" SelectionChanged="CatalogList_SelectionChanged"
                          Background="Transparent" BorderThickness="0" Padding="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
@@ -407,9 +360,19 @@
                                     <Border.Background>
                                         <ImageBrush ImageSource="{Binding CoverSource}" Stretch="UniformToFill"/>
                                     </Border.Background>
-                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5"
-                                            Background="#AC33373D" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="6,2">
-                                        <TextBlock Style="{StaticResource StreamBadge}"/>
+                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Background="#D0101214" CornerRadius="8" Margin="5" Padding="4,1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="★" Foreground="#FFE5AC" AutomationProperties.Name="Favorita"/>
                                     </Border>
                                 </Border>
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -423,7 +386,70 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+        <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Grid.Column="1"
+                      Margin="28,7,28,14" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+            <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+                <TextBlock Text="Configurações" FontSize="36" FontWeight="SemiBold" Margin="0,0,0,18"/>
+                <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="Áudio" FontSize="20" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <TextBlock x:Name="AmbientTitle" Foreground="{StaticResource Accent}" Margin="0,10,0,4"/>
+                        <TextBlock Text="Cada live tem sua própria mistura. Os ajustes ficam salvos automaticamente." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                        <StackPanel x:Name="OriginalPanel" Margin="0,16,0,0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Width="50" TextAlignment="Right"
+                                           Text="{Binding Value, ElementName=OriginalVolume, StringFormat={}{0:0}%}"/>
+                                <TextBlock Text="Áudio original" FontWeight="SemiBold" Width="148"/>
+                                <Slider x:Name="OriginalVolume" Minimum="0" Maximum="100" Value="0"
+                                        IsMoveToPointEnabled="True" AutomationProperties.Name="Áudio original da live"/>
+                            </DockPanel>
+                            <TextBlock x:Name="OriginalStatus" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                            <Border Height="1" Background="{StaticResource Line}" Margin="0,14"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AmbientEnabled" Content="Sons ambientes" Margin="0,6,0,0"/>
+                        <StackPanel x:Name="AmbientRows" Margin="0,8"/>
+                        <Button x:Name="AmbientReset" Content="Restaurar sons desta live" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="AmbientError" TextWrapping="Wrap" Foreground="#FFE5AC"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Imagem" FontSize="20" FontWeight="SemiBold"/>
+                    <CheckBox x:Name="SmoothEdgesCheckBox" Content="Suavizar bordas ao ampliar" IsChecked="True"
+                              Foreground="{StaticResource Muted}" Margin="0,10,0,0"
+                              ToolTip="Suaviza levemente os contornos do vídeo ampliado com Direct3D 11."/>
+                    <CheckBox x:Name="StabilizeCheckBox" Content="Estabilização experimental"
+                              Foreground="{StaticResource Muted}" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Padding="20">
+                    <StackPanel>
+                        <TextBlock Text="Reprodução do YouTube" FontSize="20" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="FirefoxSessionCheckBox" Content="Usar minha sessão do Firefox"
+                                  Margin="0,16,0,0"/>
+                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Text="Se o YouTube pedir verificação e a live parar de abrir no app, entre no YouTube pelo Firefox e ative esta opção. Depois, tente aplicar o wallpaper novamente."/>
+                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Text="O app usa o login que já está no Firefox. Você não precisa digitar sua senha aqui."/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border x:Name="YouTubeConnectionNotice" Grid.Row="2" Grid.Column="1"
+                Style="{StaticResource Panel}" Margin="19,0,19,10" Padding="14,10" Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Abrir configurações" Margin="16,0,0,0"
+                        VerticalAlignment="Center" Click="OpenYouTubeSettings_Click"/>
+                <TextBlock Text="Três lives do YouTube não conectaram. Pode ser um pedido de verificação ou outra falha de reprodução."
+                           AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="3" Grid.ColumnSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
             <DockPanel Margin="19,0,13,0">
                 <Button x:Name="StopButton" DockPanel.Dock="Right" Content="Parar wallpaper"
                         VerticalAlignment="Center" Padding="10,4" IsEnabled="False" Click="StopButton_Click"/>

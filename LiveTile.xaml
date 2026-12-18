@@ -10,12 +10,13 @@
             </LinearGradientBrush>
         </Border.Background>
         <StackPanel>
+            <Grid>
             <Button Click="Open_Click" AutomationProperties.Name="{Binding Name}" Cursor="Hand">
                 <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
                 <StackPanel>
                     <Border x:Name="Photo" Height="117" CornerRadius="10">
                         <Border.Background><ImageBrush ImageSource="{Binding CoverSource}" Stretch="UniformToFill"/></Border.Background>
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#BD1B2421" Margin="6" Padding="6,3" CornerRadius="8">
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#BD1B2421" Margin="6" Padding="6,3" CornerRadius="8">
                             <TextBlock Style="{DynamicResource StreamBadge}"/>
                         </Border>
                     </Border>
@@ -23,6 +24,10 @@
                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Button>
+                <Button x:Name="Favorite" Click="Favorite_Click" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Background="#E01B2421" FontFamily="Segoe UI Symbol" FontSize="15"
+                        Width="44" Height="36" Padding="0" Margin="8"/>
+            </Grid>
             <Border x:Name="Reveal" Height="0" ClipToBounds="True" IsEnabled="False">
                 <StackPanel x:Name="Details" VerticalAlignment="Top" Margin="6,0,6,6">
                     <TextBlock Text="{Binding DisplayMeta}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
@@ -39,7 +44,7 @@
                     </Border>
                     <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <UniformGrid Columns="2">
-                        <Button x:Name="Favorite" Style="{DynamicResource {x:Type Button}}" Click="Favorite_Click" Padding="4,8" Margin="0,0,3,0"/>
+                        <Button x:Name="Save" Style="{DynamicResource {x:Type Button}}" Click="Save_Click" Padding="4,8" Margin="0,0,3,0"/>
                         <Button Click="Apply_Click" Style="{DynamicResource CardApplyButton}" Padding="4,8" Margin="3,0,0,0"/>
                     </UniformGrid>
                 </StackPanel>

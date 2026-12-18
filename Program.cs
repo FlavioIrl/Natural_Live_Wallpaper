@@ -11,6 +11,7 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
     [JsonIgnore] public string Availability { get; private set; } = "Ainda não testada";
     [JsonIgnore] public bool CanRetry { get; private set; }
     [JsonIgnore] public bool? IsOnline { get; private set; }
+    [JsonIgnore] public bool IsFavorite { get; internal set; }
 
     internal void SetOnline(bool online)
     {

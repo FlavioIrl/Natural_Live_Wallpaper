@@ -79,6 +79,7 @@ public partial class MainWindow
     {
         if (_wallpaper is not { } wallpaper) return;
         wallpaper.SetManualPause(!wallpaper.IsManuallyPaused);
+        UpdateAmbient(!wallpaper.IsManuallyPaused && wallpaper.GetVideoResolution() != null);
         if (wallpaper.IsManuallyPaused)
         {
             VideoResolutionText.Text = "";

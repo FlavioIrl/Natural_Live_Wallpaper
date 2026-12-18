@@ -8,8 +8,7 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar Natural Life Wallpaper 1.2 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.4/NaturalLifeWallpaper-0.1.0-beta.4-win-x64.exe) — versão de teste.
-- [Beta para Windows 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v0.1.0-beta.3/NaturalLifeWallpaper-0.1.0-beta.3-win-x64.exe) — versão de teste com ajuste para exibir o wallpaper atrás dos ícones. A correção ainda precisa ser validada no Windows 11.
+- [Baixar Natural Life Wallpaper 1.3 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3/NaturalLifeWallpaper-1.3-win-x64.exe) — versão de teste.
 
 Se estiver atualizando, saia do app pela bandeja antes de executar o instalador. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases)
 
@@ -21,6 +20,14 @@ Um dos desafios do projeto é manter a qualidade da imagem sem pesar no uso diá
 - A reprodução pausa automaticamente quando o wallpaper fica encoberto em todas as telas.
 - Pela bandeja do Windows, você pode pausar, remover o wallpaper, passar para outra favorita ou trocar a qualidade.
 - Quando a transmissão tem dados de localização disponíveis, o wallpaper pode mostrar o horário local e a temperatura.
+
+## Lives salvas e áudio
+
+No **Catálogo**, clique em **Salvar** para guardar uma live no **Início**. Use a estrela para marcar as favoritas e encontrá-las primeiro.
+
+Com o wallpaper aplicado, abra **Configurações → Áudio**. Você pode combinar 18 sons ambientes e ajustar o volume de cada um de 0 a 100%. A mistura fica salva para aquela live. [Créditos das gravações](Assets/AudioCredits.txt)
+
+O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão quando ela tiver uma faixa de áudio. No YouTube, use o modo **Desempenho**. O áudio original ainda não está disponível no modo 4K por segmentos.
 
 ## Catálogo
 

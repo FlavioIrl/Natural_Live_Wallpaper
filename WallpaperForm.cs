@@ -19,6 +19,8 @@ internal sealed class WallpaperForm : Form
 
     public Screen Monitor { get; }
     public IntPtr DesktopHost => _desktopHost;
+    internal bool UsesComposition { get; private set; }
+    private IntPtr _insertAfter;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool IsCovered
     {
@@ -160,14 +162,25 @@ internal sealed class WallpaperForm : Form
         if (_paused == paused) return;
         _paused = paused;
         if (paused) ShowVideoSurface(false);
+        if (UsesComposition)
+        {
+            // The raised desktop cannot display the GDI cover while the compositor is released.
+            if (paused) Hide();
+            else
+            {
+                Show();
+                DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds, _insertAfter);
+            }
+        }
         Invalidate();
     }
 
     public void ShowWallpaper()
     {
-        _desktopHost = DesktopWindow.Attach(Handle, Monitor.Bounds);
+        _desktopHost = DesktopWindow.Attach(Handle, Monitor.Bounds, out _insertAfter);
+        UsesComposition = _insertAfter != IntPtr.Zero;
         Show();
-        DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds);
+        DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds, _insertAfter);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -248,6 +261,8 @@ internal sealed class WallpaperForm : Form
         private const uint WorkerWMessage = 0x052C;
         private const uint SendMessageTimeoutFlags = 0;
         private const int WindowStyleIndex = -16;
+        private const int ExtendedStyleIndex = -20;
+        private const long NoRedirectionBitmap = 0x00200000;
         private const long ChildWindowStyle = 0x40000000L;
         private const long PopupWindowStyle = unchecked((int)0x80000000);
         private const uint KeepZOrder = 0x0004;
@@ -311,8 +326,9 @@ internal sealed class WallpaperForm : Form
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool ScreenToClient(IntPtr window, ref Point point);
 
-        public static IntPtr Attach(IntPtr window, Rectangle bounds)
+        public static IntPtr Attach(IntPtr window, Rectangle bounds, out IntPtr insertAfter)
         {
+            insertAfter = IntPtr.Zero;
             IntPtr programManager = FindWindow("Progman", null);
             if (programManager == IntPtr.Zero)
                 throw new InvalidOperationException("Não foi possível localizar o desktop do Windows.");
@@ -320,21 +336,20 @@ internal sealed class WallpaperForm : Form
             SendMessageTimeout(programManager, WorkerWMessage, new IntPtr(0xD), new IntPtr(1),
                 SendMessageTimeoutFlags, 1000, out _);
 
-            IntPtr workerWindow = FindWallpaperHost();
-            if (workerWindow == IntPtr.Zero)
+            // Newer Windows 11 desktops keep the icon view inside Progman.
+            if ((GetWindowLongPtr(programManager, ExtendedStyleIndex).ToInt64() & NoRedirectionBitmap) != 0)
+                insertAfter = FindWindowEx(programManager, IntPtr.Zero, "SHELLDLL_DefView", null);
+
+            IntPtr host = insertAfter != IntPtr.Zero ? programManager : FindWallpaperHost();
+            if (host == IntPtr.Zero)
                 throw new InvalidOperationException("Não foi possível localizar a camada de wallpaper do desktop.");
 
-            AttachChild(window, workerWindow, bounds);
-            return workerWindow;
+            AttachChild(window, host, bounds, insertAfter);
+            return host;
         }
 
-        private static void AttachChild(IntPtr window, IntPtr parent, Rectangle bounds)
+        private static void AttachChild(IntPtr window, IntPtr parent, Rectangle bounds, IntPtr insertAfter)
         {
-            Marshal.SetLastPInvokeError(0);
-            IntPtr previousParent = SetParent(window, parent);
-            if (previousParent == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
-                throw new InvalidOperationException("Não foi possível anexar a janela ao desktop do Windows.");
-
             Marshal.SetLastPInvokeError(0);
             IntPtr currentStyle = GetWindowLongPtr(window, WindowStyleIndex);
             if (currentStyle == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
@@ -347,15 +362,21 @@ internal sealed class WallpaperForm : Form
             if (previousStyle == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
                 throw new InvalidOperationException("Não foi possível configurar a janela de wallpaper.");
 
-            PositionChild(window, parent, bounds, NoActivate | FrameChanged | KeepZOrder);
+            Marshal.SetLastPInvokeError(0);
+            IntPtr previousParent = SetParent(window, parent);
+            if (previousParent == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
+                throw new InvalidOperationException("Não foi possível anexar a janela ao desktop do Windows.");
+
+            PositionChild(window, parent, bounds, insertAfter, NoActivate | FrameChanged);
         }
 
         internal static void PositionChild(IntPtr window, IntPtr parent, Rectangle bounds,
-            uint flags = NoActivate | KeepZOrder)
+            IntPtr insertAfter, uint flags = NoActivate)
         {
             var origin = new Point { X = bounds.Left, Y = bounds.Top };
             if (!ScreenToClient(parent, ref origin) ||
-                !SetWindowPos(window, IntPtr.Zero, origin.X, origin.Y, bounds.Width, bounds.Height, flags))
+                !SetWindowPos(window, insertAfter, origin.X, origin.Y, bounds.Width, bounds.Height,
+                    insertAfter == IntPtr.Zero ? flags | KeepZOrder : flags))
                 throw new InvalidOperationException("Não foi possível posicionar a janela de wallpaper.");
         }
 

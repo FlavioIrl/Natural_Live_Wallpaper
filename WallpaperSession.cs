@@ -5,7 +5,8 @@ using SharpGen.Runtime;
 
 namespace NaturalLifeWallpaper;
 
-internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo) : IDisposable
+internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo,
+    bool useFirefoxSession) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -20,8 +21,46 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private MpvPlayer? _player;
     private YoutubeDvrStream? _youtubeDvr;
     private bool _youtubeDvrFailed;
+    private int _originalVolume;
+    private bool _requestedAudio;
+    private bool _audioFallback;
+    public bool UsesSegmentedVideo => _youtubeDvr != null ||
+        (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url));
+
+    public string OriginalAudioStatus
+    {
+        get
+        {
+            if (UsesSegmentedVideo) return "Para ouvir esta live, escolha o modo Desempenho.";
+            if (IsSuspended || IsManuallyPaused) return "Reprodução pausada.";
+            if (_audioFallback) return "Não foi possível abrir o áudio. O vídeo continua sem som.";
+            if (!_hasFrame || _player == null) return "Conectando…";
+            if (_originalVolume == 0 && YoutubeDvrStream.Supports(url) && !_requestedAudio)
+                return "Aumente o volume para reconectar com áudio.";
+            if (!_player.HasAudioTrack) return "Nenhuma faixa de áudio nesta transmissão.";
+            if (_originalVolume == 0) return "Desligado";
+            return _player.AudioPlaying ? "Áudio original ativo" : "Aguardando áudio…";
+        }
+    }
+
+    public void SetOriginalVolume(int volume)
+    {
+        if (_originalVolume == volume) return;
+        _originalVolume = volume;
+        if (volume == 0) _audioFallback = false;
+        if (_player == null || UsesSegmentedVideo || _audioFallback) return;
+        if (volume > 0 && !_requestedAudio && YoutubeDvrStream.Supports(url) && !_player.HasAudioTrack)
+        {
+            ReleasePlayer();
+            StartPlayer();
+            return;
+        }
+        try { _player.SetOriginalVolume(volume); }
+        catch (InvalidOperationException) { _audioFallback = true; }
+    }
     private D3D11Wallpaper? _d3d11;
     private bool _d3d11Failed;
+    private bool _softwareDecode;
     private Size _renderedSize;
     private Bitmap? _frame;
     private IntPtr _pixels;
@@ -41,9 +80,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     public bool HasTimedOut => _loadDeadline is { } deadline && DateTimeOffset.UtcNow >= deadline;
     public bool IsBuffering => !IsSuspended && _player?.IsBuffering == true;
 
-    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality, bool startPaused = false)
+    public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality,
+        bool startPaused = false, bool useFirefoxSession = false)
     {
-        var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo) { IsManuallyPaused = startPaused };
+        var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo,
+            useFirefoxSession && YoutubeDvrStream.Supports(item.Url)) { IsManuallyPaused = startPaused };
         try
         {
             if (item.CoverSource is System.Windows.Media.Imaging.BitmapSource source)
@@ -152,10 +193,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _player = CreatePlayer();
             if (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
             {
-                try { _youtubeDvr = new YoutubeDvrStream(url); }
+                try { _youtubeDvr = new YoutubeDvrStream(url, useFirefoxSession); }
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
             }
-            _player.Load(_youtubeDvr?.Address ?? url);
+            _requestedAudio = _youtubeDvr == null && !_audioFallback && _originalVolume > 0;
+            _player.Load(_youtubeDvr?.Address ?? url, _requestedAudio ? _originalVolume : 0, quality);
             _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(_youtubeDvr is null ? 30 : 45);
         }
         catch (InvalidOperationException exception)
@@ -163,23 +205,47 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _failure = exception.Message;
             ReleasePlayer();
         }
+        catch (Exception exception) when (exception is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            System.Diagnostics.Trace.TraceError("Falha ao carregar o player: {0}", exception);
+            _failure = "Não foi possível carregar o player de vídeo. Reinstale o aplicativo com o instalador mais recente.";
+            ReleasePlayer();
+        }
     }
 
     private MpvPlayer CreatePlayer()
     {
-        if (!stabilize && !_d3d11Failed)
+        bool needsComposition = _windows.Any(window => window.UsesComposition);
+        _softwareDecode = stabilize;
+        if ((!stabilize || needsComposition) && !_d3d11Failed)
         {
             try
             {
                 _d3d11 = new D3D11Wallpaper();
-                return new MpvPlayer(false, quality, QueueFrame, _d3d11.Device, loopVideo: isVideo);
+                try
+                {
+                    return new MpvPlayer(stabilize, quality, QueueFrame, stabilize ? IntPtr.Zero : _d3d11.Device,
+                        loopVideo: isVideo, useFirefoxSession: useFirefoxSession);
+                }
+                catch (InvalidOperationException) when (needsComposition && !stabilize)
+                {
+                    // Keep DirectComposition available if mpv cannot render directly into D3D11.
+                    _softwareDecode = true;
+                    return new MpvPlayer(false, quality, QueueFrame, loopVideo: isVideo,
+                        useFirefoxSession: useFirefoxSession);
+                }
             }
             catch (Exception error) when (error is SharpGenException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
             {
                 FallBackToSoftware(error);
             }
         }
-        return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo);
+        if (needsComposition)
+            throw new InvalidOperationException("Não foi possível iniciar a saída gráfica para o desktop do Windows 11.");
+
+        _softwareDecode = true;
+        return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo,
+            useFirefoxSession: useFirefoxSession);
     }
 
     private void FallBackToSoftware(Exception error)
@@ -218,7 +284,13 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             double scale = Math.Min(1, Math.Max((double)target.Width / source.Width, (double)target.Height / source.Height));
             var size = new Size(Math.Max(1, (int)Math.Round(source.Width * scale)),
                 Math.Max(1, (int)Math.Round(source.Height * scale)));
-            if (_d3d11 is not null)
+            if (_d3d11 is not null && _softwareDecode)
+            {
+                if (_frame?.Size != size) CreateFrame(size);
+                player.RenderFrame(_pixels, size, _stride);
+                if (ready) _d3d11.DrawSoftware(_pixels, _stride, size, _color, _windows, _smoothEdges);
+            }
+            else if (_d3d11 is not null)
                 _d3d11.Draw(player, size, _color, _windows, ready, _smoothEdges);
             else
                 DrawSoftwareFrame(player, size, ready);
@@ -236,7 +308,13 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
         catch (Exception exception) when (_d3d11 is not null && exception is (SharpGenException or InvalidOperationException))
         {
-            FallBackToSoftware(exception);
+            if (_windows.Any(window => window.UsesComposition))
+            {
+                _failure = "Não foi possível exibir o vídeo na camada de desktop do Windows 11. " + exception.Message;
+                ReleasePlayer();
+            }
+            else
+                FallBackToSoftware(exception);
         }
         catch (InvalidOperationException exception)
         {
@@ -305,6 +383,14 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     public string? GetPlaybackFailure()
     {
         string? failure = _failure ?? _player?.GetPlaybackFailure();
+        if (_requestedAudio && !_audioFallback && !_hasFrame && (failure != null || HasTimedOut))
+        {
+            _audioFallback = true;
+            _failure = null;
+            ReleasePlayer();
+            StartPlayer();
+            return _failure;
+        }
         if (_youtubeDvr is not { } stream || (failure is null && !stream.HasEnded && !HasTimedOut))
             return failure;
 

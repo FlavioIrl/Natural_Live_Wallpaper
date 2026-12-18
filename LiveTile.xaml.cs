@@ -8,8 +8,9 @@ namespace NaturalLifeWallpaper;
 public partial class LiveTile : System.Windows.Controls.UserControl
 {
     private readonly DispatcherTimer _delay = new() { Interval = TimeSpan.FromMilliseconds(600) };
-    public event EventHandler? Expanded, Collapsed, FavoriteRequested, ApplyRequested;
+    public event EventHandler? Expanded, Collapsed, FavoriteRequested, SaveRequested, ApplyRequested;
     private bool _expanded;
+    internal bool IsPinned { get; private set; }
     private const double ExpandedWidth = 276;
 
     public LiveTile()
@@ -39,7 +40,7 @@ public partial class LiveTile : System.Windows.Controls.UserControl
         _delay.Stop();
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
-            if (IsMouseOver || Frame.IsMouseOver) return;
+            if (IsPinned || IsMouseOver || Frame.IsMouseOver) return;
             if (_expanded) Collapse();
             else Animate(Frame, OpacityProperty, .78);
         }));
@@ -62,8 +63,13 @@ public partial class LiveTile : System.Windows.Controls.UserControl
         Animate(Frame, System.Windows.Controls.Canvas.TopProperty, Math.Clamp(centeredTop, 0, Math.Max(0, layer.ActualHeight - expandedHeight)));
     }
 
-    private void Open_Click(object sender, RoutedEventArgs e) => Expand();
+    private void Open_Click(object sender, RoutedEventArgs e)
+    {
+        IsPinned = true;
+        Expand();
+    }
     private void Favorite_Click(object sender, RoutedEventArgs e) => FavoriteRequested?.Invoke(this, EventArgs.Empty);
+    private void Save_Click(object sender, RoutedEventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);
     private void Apply_Click(object sender, RoutedEventArgs e) => ApplyRequested?.Invoke(this, EventArgs.Empty);
 
     private void Expand()
@@ -72,6 +78,7 @@ public partial class LiveTile : System.Windows.Controls.UserControl
         if (_expanded) return;
         _expanded = true;
         Expanded?.Invoke(this, EventArgs.Empty);
+        if (!_expanded) return;
         Reveal.IsEnabled = true;
         Frame.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "Accent");
         Details.Measure(new System.Windows.Size(264, double.PositiveInfinity));
@@ -84,6 +91,7 @@ public partial class LiveTile : System.Windows.Controls.UserControl
     internal void Collapse()
     {
         _delay.Stop();
+        IsPinned = false;
         if (!_expanded) return;
         _expanded = false;
         Collapsed?.Invoke(this, EventArgs.Empty);

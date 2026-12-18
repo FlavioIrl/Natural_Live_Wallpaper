@@ -95,7 +95,7 @@ internal sealed class MpvPlayer : IDisposable
     private string? _playbackFailure;
 
     public unsafe MpvPlayer(bool stabilize, VideoQuality quality, Action requestFrame, IntPtr device = default,
-        bool loopVideo = false)
+        bool loopVideo = false, bool useFirefoxSession = false)
     {
         _onRenderUpdate = _ => requestFrame();
         _ctx = mpv_create();
@@ -114,16 +114,12 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
             if (loopVideo) SetOption("loop-file", "inf");
-            if (quality == VideoQuality.High)
-            {
-                SetOption("ytdl-format", "bv*");
-                SetOption("ytdl-raw-options", "format-sort=%10%height,fps,format-sort-force=");
-            }
-            else
-            {
-                SetOption("ytdl-format", "bv*[height<=1080]/wv*");
-                SetOption("ytdl-raw-options", "format-sort=%7%res,fps");
-            }
+            bool highQuality = quality == VideoQuality.High;
+            SetOption("ytdl-format", highQuality ? "bv*" : "bv*[height<=1080]/wv*");
+            string extractorOptions = highQuality ? "format-sort=%10%height,fps,format-sort-force="
+                : "format-sort=%7%res,fps";
+            if (useFirefoxSession) extractorOptions += ",cookies-from-browser=firefox,js-runtimes=node";
+            SetOption("ytdl-raw-options", extractorOptions);
             SetOption("script-opts", "ytdl_hook-all_formats=no");
             // vf só existe quando a estabilização está ligada
             if (stabilize)
@@ -155,7 +151,39 @@ internal sealed class MpvPlayer : IDisposable
         }
     }
 
-    public void Load(string url) => Command("loadfile", url);
+    public void Load(string url, int volume, VideoQuality quality)
+    {
+        if (volume > 0)
+        {
+            if (YoutubeDvrStream.Supports(url))
+                Command("set", "ytdl-format", quality == VideoQuality.High
+                    ? "bv*+ba/b/bv*" : "bv*[height<=1080]+ba/b[height<=1080]/bv*[height<=1080]/wv*");
+            SetOriginalVolume(volume);
+        }
+        Command("loadfile", url);
+    }
+
+    private bool _audioEnabled;
+    public void SetOriginalVolume(int volume)
+    {
+        Command("set", "volume", Math.Clamp(volume, 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (_audioEnabled == (volume > 0)) return;
+        Command("set", "aid", volume > 0 ? "auto" : "no");
+        _audioEnabled = volume > 0;
+    }
+
+    public bool HasAudioTrack
+    {
+        get
+        {
+            int.TryParse(GetProperty("track-list/count"), out int count);
+            for (int i = 0; i < count; i++)
+                if (GetProperty($"track-list/{i}/type") == "audio") return true;
+            return false;
+        }
+    }
+
+    public bool AudioPlaying => !string.IsNullOrEmpty(GetProperty("audio-params/samplerate"));
 
     internal string? GetPlaybackFailure()
     {

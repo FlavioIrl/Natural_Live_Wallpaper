@@ -3,6 +3,7 @@ using System.Numerics;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
+using Vortice.DirectComposition;
 using Vortice.DXGI;
 using static Vortice.Direct3D11.D3D11;
 using static Vortice.DXGI.DXGI;
@@ -50,6 +51,23 @@ internal sealed class D3D11Wallpaper : IDisposable
     {
         // libmpv also uses this immediate context and expects unused stages to be at their defaults.
         _context.ClearState();
+        EnsureFrame(size);
+        player.RenderTexture(_frame!.NativePointer);
+        if (ready)
+            DrawOutputs(size, color, windows, smoothEdges);
+    }
+
+    public void DrawSoftware(IntPtr pixels, int stride, Size size, FrameColor color,
+        IReadOnlyList<WallpaperForm> windows, bool smoothEdges)
+    {
+        _context.ClearState();
+        EnsureFrame(size);
+        _context.UpdateSubresource(_frame!, 0, null, pixels, (uint)stride, 0);
+        DrawOutputs(size, color, windows, smoothEdges);
+    }
+
+    private void EnsureFrame(Size size)
+    {
         if (_frame is null || _frameSize != size)
         {
             _frameView?.Dispose();
@@ -59,9 +77,10 @@ internal sealed class D3D11Wallpaper : IDisposable
             _frameView = _device.CreateShaderResourceView(_frame);
             _frameSize = size;
         }
-        player.RenderTexture(_frame.NativePointer);
-        if (!ready) return;
+    }
 
+    private void DrawOutputs(Size size, FrameColor color, IReadOnlyList<WallpaperForm> windows, bool smoothEdges)
+    {
         _context.ClearState();
         _context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         _context.VSSetShader(_vertexShader);
@@ -113,6 +132,9 @@ internal sealed class D3D11Wallpaper : IDisposable
         private readonly ID3D11Device _device;
         private readonly WallpaperForm _window;
         private readonly IDXGISwapChain1 _swapChain;
+        private IDCompositionDevice? _composition;
+        private IDCompositionTarget? _compositionTarget;
+        private IDCompositionVisual? _visual;
         private ID3D11RenderTargetView? _target;
         private ID3D11ShaderResourceView? _clockView;
         private Bitmap? _clockImage;
@@ -131,11 +153,34 @@ internal sealed class D3D11Wallpaper : IDisposable
                 BufferCount = 2,
                 SampleDescription = new SampleDescription(1, 0),
                 BufferUsage = Usage.RenderTargetOutput,
-                SwapEffect = SwapEffect.FlipDiscard,
+                SwapEffect = window.UsesComposition ? SwapEffect.FlipSequential : SwapEffect.FlipDiscard,
                 Scaling = Scaling.Stretch,
                 AlphaMode = AlphaMode.Ignore
             };
-            _swapChain = factory.CreateSwapChainForHwnd(device, window.VideoHandle, description);
+            if (!window.UsesComposition)
+            {
+                _swapChain = factory.CreateSwapChainForHwnd(device, window.VideoHandle, description);
+                return;
+            }
+
+            _swapChain = factory.CreateSwapChainForComposition(device, description);
+            try
+            {
+                _composition = DComp.DCompositionCreateDevice<IDCompositionDevice>(null!);
+                _composition.CreateTargetForHwnd(window.Handle, true, out _compositionTarget).CheckError();
+                _composition.CreateVisual(out _visual).CheckError();
+                _visual.SetContent(_swapChain).CheckError();
+                _compositionTarget.SetRoot(_visual).CheckError();
+                _composition.Commit().CheckError();
+            }
+            catch
+            {
+                _visual?.Dispose();
+                _compositionTarget?.Dispose();
+                _composition?.Dispose();
+                _swapChain.Dispose();
+                throw;
+            }
         }
 
         public void Draw(ID3D11DeviceContext context, ID3D11Buffer constants, Size source, FrameColor color,
@@ -196,7 +241,8 @@ internal sealed class D3D11Wallpaper : IDisposable
             var result = _swapChain.Present(0, PresentFlags.DoNotWait);
             if (result == Vortice.DXGI.ResultCode.WasStillDrawing) return;
             result.CheckError();
-            _window.ShowVideoSurface(true);
+            if (!_window.UsesComposition)
+                _window.ShowVideoSurface(true);
         }
 
         public void Dispose()
@@ -204,6 +250,9 @@ internal sealed class D3D11Wallpaper : IDisposable
             _window.ShowVideoSurface(false);
             _clockView?.Dispose();
             _target?.Dispose();
+            _visual?.Dispose();
+            _compositionTarget?.Dispose();
+            _composition?.Dispose();
             _swapChain.Dispose();
         }
     }

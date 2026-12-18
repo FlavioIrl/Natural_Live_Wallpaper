@@ -9,7 +9,7 @@ public partial class MainWindow
     private sealed record SessionSettings(string? LiveId = null, string? Playlist = null,
         bool Use4K = false, int Brightness = 0, int Contrast = 5, int Saturation = 5,
         bool Stabilize = false, bool ShowInfo = true,
-        bool SmoothEdges = true);
+        bool SmoothEdges = true, bool UseFirefoxSession = false);
 
     private string SessionPath => Path.Combine(Path.GetDirectoryName(_favoritesPath)!, "session.json");
     private SessionSettings? _savedSession;
@@ -36,6 +36,7 @@ public partial class MainWindow
         SaturationSlider.Value = Math.Clamp(settings.Saturation, -100, 100);
         StabilizeCheckBox.IsChecked = settings.Stabilize;
         SmoothEdgesCheckBox.IsChecked = settings.SmoothEdges;
+        FirefoxSessionCheckBox.IsChecked = settings.UseFirefoxSession;
         WallpaperInfoCheckBox.IsChecked = settings.ShowInfo;
         _savedSession = settings;
         _requestedLiveId = settings.LiveId;
@@ -63,6 +64,8 @@ public partial class MainWindow
         QualityCombo.SelectionChanged += QualityModeChanged;
         SmoothEdgesCheckBox.Checked += SmoothEdges_Changed;
         SmoothEdgesCheckBox.Unchecked += SmoothEdges_Changed;
+        FirefoxSessionCheckBox.Checked += FirefoxSessionChanged;
+        FirefoxSessionCheckBox.Unchecked += FirefoxSessionChanged;
         foreach (var toggle in new[] { StabilizeCheckBox, WallpaperInfoCheckBox })
         {
             toggle.Checked += SessionOptionChanged;
@@ -72,6 +75,22 @@ public partial class MainWindow
     }
 
     private void SessionOptionChanged(object sender, RoutedEventArgs e) => SaveSession();
+
+    private void FirefoxSessionChanged(object sender, RoutedEventArgs e)
+    {
+        SaveSession();
+        if (_wallpaperSelection is not { } selection || !YoutubeDvrStream.Supports(selection.Item.Url))
+            return;
+
+        try
+        {
+            StartWallpaper(selection, startPaused: _wallpaper?.IsManuallyPaused == true);
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            StatusText.Text = "Não foi possível reiniciar o wallpaper. Tente aplicar novamente.";
+        }
+    }
 
     private void QualityModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -102,7 +121,7 @@ public partial class MainWindow
             QualityCombo.SelectedIndex == 1, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
             (int)SaturationSlider.Value, StabilizeCheckBox.IsChecked == true,
             WallpaperInfoCheckBox.IsChecked == true,
-            SmoothEdgesCheckBox.IsChecked == true);
+            SmoothEdgesCheckBox.IsChecked == true, FirefoxSessionCheckBox.IsChecked == true);
         if (settings == _savedSession) return;
 
         string file = SessionPath;

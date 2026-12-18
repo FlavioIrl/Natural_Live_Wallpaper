@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
@@ -13,8 +14,8 @@ namespace NaturalLifeWallpaper;
 
 public partial class MainWindow : Window
 {
+    private const string FourKCategory = "Qualidade 4K";
     private LiveTile? _expandedTile;
-    private int _catalogPageSize = 6;
     private readonly Forms.ContextMenuStrip _trayMenu;
     private readonly Forms.NotifyIcon _trayIcon;
     private readonly System.Drawing.Icon _mountainIcon;
@@ -23,8 +24,6 @@ public partial class MainWindow : Window
     private readonly List<CatalogItem> _items = [];
     private CategoryTile[] _galleryEntries = [];
     private CategoryTile[] _categoryTiles = [];
-    private CatalogItem[] _filteredItems = [];
-    private int _catalogPage;
     private WallpaperSession? _wallpaper;
     private CatalogItem? _wallpaperItem;
     private bool _wallpaperReady;
@@ -33,9 +32,13 @@ public partial class MainWindow : Window
     private WallpaperSelection? _lastConfirmedWallpaper;
     private bool _restoringWallpaper;
     private readonly HashSet<string> _favorites = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _savedLives = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _failedYouTubeLives = new(StringComparer.Ordinal);
     private readonly string _favoritesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NaturalLifeWallpaper", "favorites.json");
+    private string SavedLivesPath => Path.Combine(Path.GetDirectoryName(_favoritesPath)!, "saved-lives.json");
+    private sealed record SavedLivesState(string[] Saved, string[] Favorites);
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
     private readonly HttpClient _weatherClient = new() { Timeout = TimeSpan.FromSeconds(12) };
     private readonly CancellationTokenSource _weatherLifetime = new();
@@ -63,6 +66,7 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => _expandedTile?.Collapse();
         LoadFavorites();
         LoadCatalog();
+        InitializeAmbient();
         _clock.Tick += Clock_Tick;
         Loaded += RestoreSession;
 
@@ -105,7 +109,8 @@ public partial class MainWindow : Window
                 .Select(group => new CategoryTile(group.Key))
                 .Append(new CategoryTile(OfflineCategory))
                 .ToArray();
-            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name).Prepend("Todas as categorias").ToArray();
+            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name)
+                .Prepend(FourKCategory).Prepend("Todas as categorias").ToArray();
             CategoryCombo.SelectedIndex = 0;
             CategoryTile[] playlists = _items.Count == 0 ? [] :
             [
@@ -171,11 +176,15 @@ public partial class MainWindow : Window
             return;
 
         var previous = CatalogList.SelectedItem as CatalogItem;
-        _filteredItems = _items.Where(item => _favorites.Contains(item.Id)).ToArray();
-
-        int previousIndex = previous is null ? -1 : Array.IndexOf(_filteredItems, previous);
-        _catalogPage = previousIndex < 0 ? 0 : previousIndex / _catalogPageSize;
-        ShowCatalogPage(previous);
+        foreach (var item in _items)
+            item.IsFavorite = _favorites.Contains(item.Id);
+        var saved = _items.Where(item => _savedLives.Contains(item.Id))
+            .OrderByDescending(item => item.IsFavorite)
+            .ToArray();
+        CatalogList.ItemsSource = saved;
+        CatalogList.SelectedItem = saved.Contains(previous) ? previous : saved.FirstOrDefault();
+        EmptySavedLives.Visibility = saved.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSelection();
     }
 
     private CurrentWeather? WeatherFor(CatalogItem item) =>
@@ -231,6 +240,8 @@ public partial class MainWindow : Window
         }
         var observedSession = _wallpaper;
         string? videoResolution = observedSession?.GetVideoResolution();
+        UpdateAmbient(videoResolution != null);
+        if (SettingsPage.IsVisible) RefreshOriginalStatus();
         if (_wallpaperItem is { } playing && _wallpaper is { } session && !playing.CanRetry)
         {
             if (session.IsManuallyPaused) playing.SetAvailability("Live pausada");
@@ -280,21 +291,6 @@ public partial class MainWindow : Window
 
     private void UpdateLocationInfo()
     {
-        if (CatalogList.SelectedItem is CatalogItem selected)
-        {
-            string? time = LocalTimeFor(selected);
-            var reading = WeatherFor(selected);
-            string weather = reading?.Label ?? (_weatherAttempted ? "Clima sem dados no momento" : "Buscando informações do clima…");
-            if (selected.SnowyRecording)
-                weather += "\nGravação com neve";
-            else if (reading is { HasSnowOnGround: true })
-            {
-                weather += "\nNeve no solo estimada";
-            }
-            WeatherDetails.Text = time is null ? weather : $"{time}\n{weather}";
-            WeatherDetails.ToolTip = reading is null ? null : "Dados do clima fornecidos pelo serviço Open-Meteo.";
-        }
-
         if (_wallpaper is null || _wallpaperItem is not { } item)
             return;
 
@@ -304,9 +300,7 @@ public partial class MainWindow : Window
             var computerTime = DateTimeOffset.Now;
             var locationTime = LocalDateTimeFor(item, computerTime);
             var clockTime = locationTime ?? computerTime;
-            string date = locationTime.HasValue
-                ? clockTime.ToString("dd MMM", Portuguese)
-                : clockTime.ToString("dddd", Portuguese) + (item.IsVideo ? "" : " · Hora do computador");
+            string date = clockTime.ToString(locationTime.HasValue ? "dd MMM" : "dddd", Portuguese);
             var weather = WeatherFor(item);
             overlay = new(item.DisplayPrimary ?? item.Name, item.DisplaySecondary, clockTime.ToString("HH:mm", Portuguese),
                 date, weather is null ? null : CurrentWeather.FormatTemperature(weather.Temperature));
@@ -329,43 +323,6 @@ public partial class MainWindow : Window
         item.TimeZone is { Length: > 0 } zoneId && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)
             ? TimeZoneInfo.ConvertTime(time, zone)
             : null;
-
-    private void ShowCatalogPage(CatalogItem? preferred = null)
-    {
-        CatalogItem[] page = _filteredItems.Skip(_catalogPage * _catalogPageSize).Take(_catalogPageSize).ToArray();
-        CatalogList.ItemsSource = page;
-        CatalogList.SelectedItem = page.Contains(preferred) ? preferred : page.FirstOrDefault();
-        CatalogPaging.Visibility = _filteredItems.Length > _catalogPageSize ? Visibility.Visible : Visibility.Collapsed;
-        PreviousPageButton.IsEnabled = _catalogPage > 0;
-        NextPageButton.IsEnabled = (_catalogPage + 1) * _catalogPageSize < _filteredItems.Length;
-        UpdateSelection();
-    }
-
-    private void CatalogList_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        // Cada card ocupa 188 DIPs mais as duas margens de 5 DIPs.
-        int capacity = Math.Max(1, (int)(e.NewSize.Width / 198));
-        if (!e.WidthChanged || capacity == _catalogPageSize || e.NewSize.Width <= 0)
-            return;
-
-        var selected = CatalogList.SelectedItem as CatalogItem;
-        int index = Array.IndexOf(_filteredItems, selected);
-        _catalogPageSize = capacity;
-        _catalogPage = Math.Max(0, index) / capacity;
-        ShowCatalogPage(selected);
-    }
-
-    private void PreviousPage_Click(object sender, RoutedEventArgs e)
-    {
-        _catalogPage--;
-        ShowCatalogPage();
-    }
-
-    private void NextPage_Click(object sender, RoutedEventArgs e)
-    {
-        _catalogPage++;
-        ShowCatalogPage();
-    }
 
     private void GalleryFilter_Changed(object sender, SelectionChangedEventArgs e) => ApplyGalleryFilters();
 
@@ -390,7 +347,6 @@ public partial class MainWindow : Window
             {
                 CategoryCombo.SelectedIndex = 0;
                 WeatherCombo.SelectedIndex = 0;
-                Gallery4KFilter.IsChecked = false;
             }
         }
         finally { _clearingGalleryFilters = false; }
@@ -416,16 +372,16 @@ public partial class MainWindow : Window
         bool playlists = GalleryPlaylists.IsChecked == true;
         string? category = CategoryCombo.SelectedIndex > 0 ? CategoryCombo.SelectedItem as string : null;
         bool filterWeather = !playlists && WeatherCombo.SelectedIndex > 0;
-        bool only4K = !playlists && Gallery4KFilter.IsChecked == true;
+        bool only4K = !playlists && category == FourKCategory;
         GalleryFilters.Visibility = playlists ? Visibility.Collapsed : Visibility.Visible;
         GallerySearchLabel.Text = playlists ? "Buscar playlist, câmera ou cidade" : "Buscar câmera, cidade ou vídeo";
-        ClearGalleryFilters.IsEnabled = query.Length > 0 || !playlists && (category is not null || filterWeather || only4K);
+        ClearGalleryFilters.IsEnabled = query.Length > 0 || !playlists && (category is not null || filterWeather);
 
         bool Contains(string value) => Portuguese.CompareInfo.IndexOf(value, query,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
         var visible = _galleryEntries
             .Where(section => section.IsPlaylist == playlists
-                && (playlists || category is null || section.Name == category))
+                && (playlists || category is null || only4K || section.Name == category))
             .Select(section =>
             {
                 var lives = _items.Where(item => section.Playlist is { } playlist
@@ -457,23 +413,19 @@ public partial class MainWindow : Window
     private void UpdateSelection()
     {
         var item = CatalogList.SelectedItem as CatalogItem;
-        bool emptyHome = item is null && HomeNav.IsChecked == true;
+        if (DetailsPanel is null) return;
         DetailsColumn.Width = new GridLength(item is null ? 0 : 285);
         DetailsPanel.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
-        LiveBadge.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
-        OpenCatalogButton.Visibility = emptyHome ? Visibility.Visible : Visibility.Collapsed;
-        PreviewLocation.Text = item?.Name ?? (emptyHome ? "Nenhuma live favoritada" : "Nenhuma live selecionada");
-        PreviewMeta.Text = item?.DisplayMeta ?? (emptyHome ? "Favorite uma live em Catálogos para vê-la aqui." : "");
-        LocationTitle.Text = item?.Name ?? "";
-        LocationMeta.Text = item?.DisplayMeta ?? "";
-        LocationDescription.Text = item?.Description ?? "";
+        PreviewLocation.Text = item?.Name ?? "";
+        PreviewMeta.Text = item?.DisplayMeta ?? "";
 
         var cover = item?.CoverSource is { } source
             ? new System.Windows.Media.ImageBrush(source) { Stretch = System.Windows.Media.Stretch.UniformToFill }
             : null;
         HeroPhoto.Background = cover ?? CatalogScenery.Background;
         UpdatePlaybackAppearance();
-        DetailPhoto.Background = cover;
+        FavoriteButton.ToolTip = _favorites.Contains(item?.Id ?? "") ? "Desmarcar favorita" : "Marcar como favorita";
+        AutomationProperties.SetName(FavoriteButton, (string)FavoriteButton.ToolTip);
         FavoriteButton.Content = FavoriteLabel(item);
         UpdateLocationInfo();
     }
@@ -514,13 +466,15 @@ public partial class MainWindow : Window
     private void StartWallpaper(WallpaperSelection selection, bool restoring = false, bool startPaused = false)
     {
         var item = selection.Item;
-        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality, startPaused);
+        var replacement = WallpaperSession.Start(item, selection.Stabilize, selection.Quality, startPaused,
+            useFirefoxSession: FirefoxSessionCheckBox.IsChecked == true);
         _wallpaper?.Dispose();
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
 
         _wallpaper = replacement;
         _wallpaperItem = item;
+        SelectAmbient(item);
         _wallpaperSelection = selection;
         _restoringWallpaper = restoring;
         _wallpaperReady = false;
@@ -541,7 +495,30 @@ public partial class MainWindow : Window
         _wallpaperReady = true;
         _lastConfirmedWallpaper = selection;
         _requestedLiveId = selection.Item.Id;
+        if (!selection.Item.IsVideo && YoutubeDvrStream.Supports(selection.Item.Url))
+        {
+            _failedYouTubeLives.Clear();
+            UpdateYouTubeConnectionNotice();
+        }
         SaveSession();
+    }
+
+    private void RecordYouTubeConnectionFailure(CatalogItem item)
+    {
+        if (!_wallpaperReady && !item.IsVideo && item.IsOnline != false && YoutubeDvrStream.Supports(item.Url)
+            && _failedYouTubeLives.Add(item.Url))
+            UpdateYouTubeConnectionNotice();
+    }
+
+    private void UpdateYouTubeConnectionNotice() =>
+        YouTubeConnectionNotice.Visibility = _failedYouTubeLives.Count >= 3 && SettingsNav.IsChecked != true
+            ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OpenYouTubeSettings_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsNav.IsChecked = true;
+        FirefoxSessionCheckBox.BringIntoView();
+        FirefoxSessionCheckBox.Focus();
     }
 
     private void UpdateManualWallpaper(string? videoResolution)
@@ -558,6 +535,8 @@ public partial class MainWindow : Window
         bool offline = item.IsOnline == false;
         if (offline || failure is not null || _wallpaper.HasTimedOut)
         {
+            if (videoResolution is null)
+                RecordYouTubeConnectionFailure(item);
             string reason = offline ? "Fora do ar" : failure ?? "A transmissão demorou a responder.";
             item.SetAvailability(reason, true);
             if (_wallpaperReady || offline || _recoveryCategory is not null || _requestedLiveId == item.Id)
@@ -602,9 +581,7 @@ public partial class MainWindow : Window
         {
             _recoveryCategory = null;
             ConfirmWallpaper();
-            StatusText.Text = _restoringWallpaper
-                ? $"{item.Name} restaurada"
-                : $"{item.Name} aplicada";
+            StatusText.Text = "Em reprodução";
         }
     }
 
@@ -651,6 +628,7 @@ public partial class MainWindow : Window
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
         _wallpaperItem = null;
+        SelectAmbient(null);
         _wallpaperSelection = null;
         _wallpaperReady = false;
         _restoringWallpaper = false;
@@ -714,7 +692,11 @@ public partial class MainWindow : Window
         if (!failed && _wallpaper?.GetVideoResolution() is not null)
             ConfirmWallpaper();
         if (failed && current is not null)
+        {
+            if (_wallpaper?.GetVideoResolution() is null)
+                RecordYouTubeConnectionFailure(current);
             _retryAfter[current] = now.AddMinutes(2);
+        }
 
         if (!failed && current is not null && !_weatherAttempted && now < _nextPlaylistChange) return;
         if (stillMatches && !failed && now < _nextPlaylistChange)
@@ -790,55 +772,79 @@ public partial class MainWindow : Window
             (int)SaturationSlider.Value, SmoothEdgesCheckBox?.IsChecked == true);
 
     private string FavoriteLabel(CatalogItem? item) =>
-        item is not null && _favorites.Contains(item.Id) ? "★  Favoritado" : "☆  Favoritar";
+        item is not null && _favorites.Contains(item.Id) ? "★" : "☆";
 
-    private void FavoriteButton_Click(object? sender, EventArgs e)
+    private void FavoriteButton_Click(object? sender, EventArgs e) => UpdateSavedLive(sender, toggleFavorite: true);
+
+    private void SaveLive_Click(object? sender, EventArgs e) => UpdateSavedLive(sender, toggleFavorite: false);
+
+    private void UpdateSavedLive(object? sender, bool toggleFavorite)
     {
         if ((sender is LiveTile tile ? tile.DataContext : CatalogList.SelectedItem) is not CatalogItem item)
             return;
 
         try
         {
-            string directory = Path.GetDirectoryName(_favoritesPath)!;
+            string directory = Path.GetDirectoryName(SavedLivesPath)!;
             Directory.CreateDirectory(directory);
             using var writeLock = File.Open(Path.Combine(directory, "favorites.lock"), FileMode.OpenOrCreate,
                 FileAccess.Write, FileShare.None);
-            var saved = ReadFavorites();
-            if (_favorites.Contains(item.Id))
-                saved.Remove(item.Id);
-            else
-                saved.Add(item.Id);
+            var state = ReadSavedLives();
+            var saved = new HashSet<string>(state.Saved, StringComparer.Ordinal);
+            var favorites = new HashSet<string>(state.Favorites, StringComparer.Ordinal);
+            if (toggleFavorite)
+            {
+                if (!favorites.Remove(item.Id))
+                {
+                    favorites.Add(item.Id);
+                    saved.Add(item.Id);
+                }
+            }
+            else if (!saved.Add(item.Id))
+                favorites.Remove(item.Id);
 
-            string pending = _favoritesPath + ".tmp";
-            File.WriteAllText(pending, JsonSerializer.Serialize(saved));
-            File.Move(pending, _favoritesPath, overwrite: true);
+            string pending = SavedLivesPath + ".tmp";
+            File.WriteAllText(pending, JsonSerializer.Serialize(new SavedLivesState([.. saved], [.. favorites])));
+            File.Move(pending, SavedLivesPath, overwrite: true);
+            _savedLives.Clear();
+            _savedLives.UnionWith(saved);
             _favorites.Clear();
-            _favorites.UnionWith(saved);
+            _favorites.UnionWith(favorites);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            StatusText.Text = "Não foi possível salvar os favoritos.";
+            StatusText.Text = "Não foi possível atualizar as lives salvas.";
             return;
         }
 
         if (sender is LiveTile galleryTile)
-            galleryTile.Favorite.Content = FavoriteLabel(item);
-        else if (HomeNav.IsChecked == true)
-            RefreshCatalog();
+            UpdateTileSavedControls(galleryTile, item);
         else
-            UpdateSelection();
+            RefreshCatalog();
+    }
+
+    private void UpdateTileSavedControls(LiveTile tile, CatalogItem item)
+    {
+        tile.Save.Content = _savedLives.Contains(item.Id) ? "Remover" : "Salvar";
+        tile.Favorite.Content = FavoriteLabel(item);
+        tile.Favorite.ToolTip = _favorites.Contains(item.Id) ? "Desmarcar favorita" : "Marcar como favorita";
+        AutomationProperties.SetName(tile.Favorite, (string)tile.Favorite.ToolTip);
     }
 
     private void Navigation_Checked(object sender, RoutedEventArgs e)
     {
-        if (LiveBrowser is null || CategoryGallery is null || QualityControls is null)
+        if (LiveBrowser is null || CategoryGallery is null || SettingsPage is null ||
+            YouTubeConnectionNotice is null || QualityControls is null)
             return;
 
         bool showCatalog = CatalogNav.IsChecked == true;
+        bool showSettings = SettingsNav.IsChecked == true;
         _expandedTile?.Collapse();
         CategoryGallery.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
-        LiveBrowser.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
-        if (!showCatalog) RefreshCatalog();
+        SettingsPage.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        LiveBrowser.Visibility = showCatalog || showSettings ? Visibility.Collapsed : Visibility.Visible;
+        if (!showCatalog && !showSettings) RefreshCatalog();
+        UpdateYouTubeConnectionNotice();
         UpdatePlaybackControls();
     }
 
@@ -848,7 +854,6 @@ public partial class MainWindow : Window
     {
         if (!CategoryGallery.IsVisible) return;
 
-        LiveTile? tile = null;
         ScrollViewer? row = null;
         var source = e.OriginalSource as DependencyObject;
         while (source is not null)
@@ -858,8 +863,7 @@ public partial class MainWindow : Window
                 source = expanded;
                 continue;
             }
-            if (source is LiveTile hit) tile = hit;
-            if (tile is not null && source is ScrollViewer viewer)
+            if (source is ScrollViewer { Name: "RowViewer", Content: ItemsControl { HasItems: true } } viewer)
             {
                 row = viewer;
                 break;
@@ -869,10 +873,14 @@ public partial class MainWindow : Window
 
         e.Handled = true;
         _expandedTile?.Collapse();
-        if (row is { ScrollableWidth: > 1, Content: ItemsControl { Items.Count: > 2 } })
-            ScrollGalleryRow(row, e);
+        if (row is not null)
+        {
+            if (row.ScrollableWidth > 1) ScrollGalleryRow(row, e);
+        }
         else
+        {
             GalleryScroll.ScrollToVerticalOffset(GalleryScroll.VerticalOffset - e.Delta * .5);
+        }
     }
 
     private static void ScrollGalleryRow(ScrollViewer row, System.Windows.Input.MouseWheelEventArgs e)
@@ -918,7 +926,13 @@ public partial class MainWindow : Window
     }
 
     private void RowViewer_Loaded(object sender, RoutedEventArgs e) => UpdateRowArrows((ScrollViewer)sender);
-    private void RowViewer_Changed(object sender, ScrollChangedEventArgs e) => UpdateRowArrows((ScrollViewer)sender);
+    private void RowViewer_Changed(object sender, ScrollChangedEventArgs e)
+    {
+        var row = (ScrollViewer)sender;
+        if (ReferenceEquals(e.OriginalSource, row) && e.HorizontalChange != 0)
+            _expandedTile?.Collapse();
+        UpdateRowArrows(row);
+    }
 
     private static void UpdateRowArrows(ScrollViewer row)
     {
@@ -929,12 +943,23 @@ public partial class MainWindow : Window
         arrows.Children[1].IsEnabled = row.HorizontalOffset < row.ScrollableWidth - 1;
     }
 
+    private void LiveTile_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is LiveTile { DataContext: CatalogItem item } tile)
+            UpdateTileSavedControls(tile, item);
+    }
+
     private void LiveTile_Expanded(object? sender, EventArgs e)
     {
         if (sender is not LiveTile { DataContext: CatalogItem item } tile) return;
+        if (_expandedTile is { IsPinned: true } && !tile.IsPinned)
+        {
+            tile.Collapse();
+            return;
+        }
         _expandedTile?.Collapse();
         _expandedTile = tile;
-        tile.Favorite.Content = FavoriteLabel(item);
+        UpdateTileSavedControls(tile, item);
         UpdateTileWeather(tile, item);
         tile.ShowOverlay(TileOverlay);
     }
@@ -975,11 +1000,28 @@ public partial class MainWindow : Window
         return new HashSet<string>(ids ?? [], StringComparer.Ordinal);
     }
 
+    private SavedLivesState ReadSavedLives()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SavedLivesState>(File.ReadAllText(SavedLivesPath))
+                is { Saved: not null, Favorites: not null } state
+                ? state : throw new JsonException("Lista de lives salvas inválida.");
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            string[] legacy = ReadFavorites().ToArray();
+            return new SavedLivesState(legacy, legacy);
+        }
+    }
+
     private void LoadFavorites()
     {
         try
         {
-            _favorites.UnionWith(ReadFavorites());
+            var state = ReadSavedLives();
+            _savedLives.UnionWith(state.Saved);
+            _favorites.UnionWith(state.Favorites);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -1050,6 +1092,7 @@ public partial class MainWindow : Window
         _statusClient.Dispose();
         _weatherClient.Dispose();
         _weatherLifetime.Dispose();
+        FlushAmbient();
         base.OnClosed(e);
     }
 }
