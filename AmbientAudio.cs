@@ -7,13 +7,13 @@ namespace NaturalLifeWallpaper;
 
 internal sealed class AmbientAudio : ISampleProvider, IDisposable
 {
-    private static readonly string[] Names = ["rain", "wind", "waves", "birds", "city", "train", "fireplace", "coffee-shop", "storm", "summer-night", "stream", "owl", "window-rain", "blizzard", "leaves", "espresso", "factory", "near-traffic"];
+    private static readonly string[] Names = ["rain", "wind", "waves", "birds", "city", "train", "fireplace", "coffee-shop", "storm", "summer-night", "stream", "owl", "window-rain", "blizzard", "leaves", "espresso", "factory", "near-traffic", "lofi"];
     private readonly Loop?[] readers = new Loop?[Names.Length];
     private readonly float[] gains = new float[Names.Length];
     private readonly object gate = new();
     private float[] scratch = [];
     private WaveOutEvent? output;
-    private static readonly float[] Balance = [1.2f, .82f, 1f, 1.8f, .9f, 1.8f, 3.5f, .48f, .55f, 1.15f, 4f, 1.05f, .24f, .11f, 2f, .58f, 1.55f, .47f];
+    private static readonly float[] Balance = [1.2f, .82f, 1f, 1.8f, .9f, 1.8f, 3.5f, .48f, .55f, 1.15f, 4f, 1.05f, .24f, .11f, 2f, .58f, 1.55f, .47f, 1f];
     private int[] levels = new int[Names.Length];
     public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
 

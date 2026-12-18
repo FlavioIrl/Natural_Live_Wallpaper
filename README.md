@@ -8,7 +8,7 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar Natural Life Wallpaper 1.3 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3/NaturalLifeWallpaper-1.3-win-x64.exe) — versão de teste.
+- [Baixar Natural Life Wallpaper 1.3.1 para Windows 10 e 11 (64 bits)](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.1/NaturalLifeWallpaper-1.3.1-win-x64.exe) — versão de teste.
 
 Se estiver atualizando, saia do app pela bandeja antes de executar o instalador. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases)
 
@@ -25,7 +25,7 @@ Um dos desafios do projeto é manter a qualidade da imagem sem pesar no uso diá
 
 No **Catálogo**, clique em **Salvar** para guardar uma live no **Início**. Use a estrela para marcar as favoritas e encontrá-las primeiro.
 
-Com o wallpaper aplicado, abra **Configurações → Áudio**. Você pode combinar 18 sons ambientes e ajustar o volume de cada um de 0 a 100%. A mistura fica salva para aquela live. [Créditos das gravações](Assets/AudioCredits.txt)
+Com o wallpaper aplicado, abra **Configurações → Áudio**. Você pode combinar 19 sons ambientes, incluindo lo-fi instrumental. O volume de cada som vai de 0 a 100%. A mistura fica salva para aquela live. [Créditos das gravações](Assets/AudioCredits.txt)
 
 O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão quando ela tiver uma faixa de áudio. No YouTube, use o modo **Desempenho**. O áudio original ainda não está disponível no modo 4K por segmentos.
 

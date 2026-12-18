@@ -22,8 +22,8 @@ public partial class MainWindow
     private static int[] Mix(int rain = 0, int wind = 0, int waves = 0, int birds = 0, int traffic = 0,
         int train = 0, int fire = 0, int cafe = 0, int thunder = 0,
         int crickets = 0, int stream = 0, int owl = 0, int windowRain = 0, int blizzard = 0, int leaves = 0,
-        int espresso = 0, int factory = 0, int nearTraffic = 0) =>
-        [rain, wind, waves, birds, traffic, train, fire, cafe, thunder, crickets, stream, owl, windowRain, blizzard, leaves, espresso, factory, nearTraffic];
+        int espresso = 0, int factory = 0, int nearTraffic = 0, int lofi = 0) =>
+        [rain, wind, waves, birds, traffic, train, fire, cafe, thunder, crickets, stream, owl, windowRain, blizzard, leaves, espresso, factory, nearTraffic, lofi];
 
     private static int[] DefaultMix(CatalogItem item) => item.Id switch
     {
@@ -75,7 +75,7 @@ public partial class MainWindow
         };
         _audioSave.Tick += (_, _) => FlushAmbient();
         foreach (var label in new[] { "Chuva", "Vento", "Ondas", "Pássaros", "Trânsito distante", "Trilhos de trem", "Fogueira", "Cafeteria", "Trovão",
-            "Grilos", "Riacho", "Corujas", "Chuva na janela", "Nevasca", "Folhas ao vento", "Máquina de café", "Máquinas industriais", "Trânsito próximo" })
+            "Grilos", "Riacho", "Corujas", "Chuva na janela", "Nevasca", "Folhas ao vento", "Máquina de café", "Máquinas industriais", "Trânsito próximo", "Lo-fi instrumental" })
         {
             var row = new DockPanel { Margin = new Thickness(0,5,0,5) };
             var percent = new TextBlock { Width = 50, TextAlignment = TextAlignment.Right };
