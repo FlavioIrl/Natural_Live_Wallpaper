@@ -21,6 +21,15 @@ internal sealed class WallpaperForm : Form
     public IntPtr DesktopHost => _desktopHost;
     internal bool UsesComposition { get; private set; }
     private IntPtr _insertAfter;
+    private bool _softwareWallpaper;
+
+    internal void EnableSoftwareWallpaper()
+    {
+        if (!UsesComposition || _softwareWallpaper) return;
+        DesktopWindow.EnableRedirectedPainting(Handle);
+        _softwareWallpaper = true;
+        Invalidate();
+    }
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool IsCovered
     {
@@ -164,7 +173,7 @@ internal sealed class WallpaperForm : Form
         if (paused) ShowVideoSurface(false);
         if (UsesComposition)
         {
-            // The raised desktop cannot display the GDI cover while the compositor is released.
+            // Keep the desktop clear while the wallpaper is paused.
             if (paused) Hide();
             else
             {
@@ -325,6 +334,28 @@ internal sealed class WallpaperForm : Form
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool ScreenToClient(IntPtr window, ref Point point);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colorKey, byte opacity, uint flags);
+
+        internal static void EnableRedirectedPainting(IntPtr window)
+        {
+            const long layered = 0x00080000;
+            const long transparent = 0x00000020;
+            const uint useOpacity = 0x00000002;
+            Marshal.SetLastPInvokeError(0);
+            var current = GetWindowLongPtr(window, ExtendedStyleIndex);
+            if (current == IntPtr.Zero && Marshal.GetLastPInvokeError() != 0)
+                throw new InvalidOperationException("Não foi possível ler o estilo da saída por software.");
+            var style = new IntPtr((current.ToInt64() & ~NoRedirectionBitmap) | layered | transparent);
+            Marshal.SetLastPInvokeError(0);
+            if (SetWindowLongPtr(window, ExtendedStyleIndex, style) == IntPtr.Zero &&
+                Marshal.GetLastPInvokeError() != 0)
+                throw new InvalidOperationException("Não foi possível configurar a saída por software.");
+            if (!SetLayeredWindowAttributes(window, 0, 255, useOpacity))
+                throw new InvalidOperationException($"Não foi possível ativar a saída por software (Win32 {Marshal.GetLastPInvokeError()}).");
+        }
 
         public static IntPtr Attach(IntPtr window, Rectangle bounds, out IntPtr insertAfter)
         {

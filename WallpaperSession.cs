@@ -241,7 +241,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             }
         }
         if (needsComposition)
-            throw new InvalidOperationException("Não foi possível iniciar a saída gráfica para o desktop do Windows 11.");
+            foreach (var window in _windows) window.EnableSoftwareWallpaper();
 
         _softwareDecode = true;
         return new MpvPlayer(stabilize, quality, QueueFrame, loopVideo: isVideo,
@@ -250,7 +250,19 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void FallBackToSoftware(Exception error)
     {
-        System.Diagnostics.Trace.TraceWarning("Direct3D 11 wallpaper: {0}", error.Message);
+        System.Diagnostics.Trace.TraceWarning("Direct3D 11 wallpaper: {0}", error);
+        try
+        {
+            string folder = System.IO.Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData), "NaturalLifeWallpaper");
+            System.IO.Directory.CreateDirectory(folder);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "desktop-render.log"),
+                $"{DateTimeOffset.Now:O} | Windows {Environment.OSVersion.Version} | {error}\n");
+        }
+        catch (Exception diagnosticError) when (diagnosticError is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Failure to save a diagnostic must not prevent the software fallback.
+        }
         _d3d11Failed = true;
         ReleasePlayer();
     }
@@ -308,13 +320,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
         catch (Exception exception) when (_d3d11 is not null && exception is (SharpGenException or InvalidOperationException))
         {
-            if (_windows.Any(window => window.UsesComposition))
-            {
-                _failure = "Não foi possível exibir o vídeo na camada de desktop do Windows 11. " + exception.Message;
-                ReleasePlayer();
-            }
-            else
-                FallBackToSoftware(exception);
+            FallBackToSoftware(exception);
         }
         catch (InvalidOperationException exception)
         {
