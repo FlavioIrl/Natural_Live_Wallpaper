@@ -9,7 +9,9 @@ public partial class MainWindow
     private sealed record SessionSettings(string? LiveId = null, string? Playlist = null,
         bool Use4K = false, int Brightness = 0, int Contrast = 5, int Saturation = 5,
         bool Stabilize = false, bool ShowInfo = true,
-        bool SmoothEdges = true, bool UseFirefoxSession = false);
+        bool SmoothEdges = true, bool UseFirefoxSession = false,
+        VideoQuality? Resolution = null, int FpsLimit = 0, bool AutoPause = true,
+        string Profile = "Custom", VideoOptions? Custom = null);
 
     private string SessionPath => Path.Combine(Path.GetDirectoryName(_favoritesPath)!, "session.json");
     private SessionSettings? _savedSession;
@@ -19,7 +21,7 @@ public partial class MainWindow
     private void RestoreSession(object sender, RoutedEventArgs e)
     {
         Loaded -= RestoreSession;
-        var settings = new SessionSettings();
+        var settings = new SessionSettings(FpsLimit: 30, Profile: "Balanced");
         try
         {
             if (File.Exists(SessionPath))
@@ -30,7 +32,11 @@ public partial class MainWindow
             StatusText.Text = "Não foi possível ler a sessão anterior.";
         }
 
-        QualityCombo.SelectedIndex = settings.Use4K ? 1 : 0;
+        QualityCombo.SelectedValue = settings.Resolution is { } quality && Enum.IsDefined(quality)
+            ? quality : settings.Use4K ? VideoQuality.High : VideoQuality.Performance;
+        FpsCombo.SelectedValue = settings.FpsLimit.ToString();
+        if (FpsCombo.SelectedIndex < 0) FpsCombo.SelectedIndex = 0;
+        AutoPause.IsChecked = settings.AutoPause;
         BrightnessSlider.Value = Math.Clamp(settings.Brightness, -100, 100);
         ContrastSlider.Value = Math.Clamp(settings.Contrast, -100, 100);
         SaturationSlider.Value = Math.Clamp(settings.Saturation, -100, 100);
@@ -38,6 +44,7 @@ public partial class MainWindow
         SmoothEdgesCheckBox.IsChecked = settings.SmoothEdges;
         FirefoxSessionCheckBox.IsChecked = settings.UseFirefoxSession;
         WallpaperInfoCheckBox.IsChecked = settings.ShowInfo;
+        RestoreProfile(settings);
         _savedSession = settings;
         _requestedLiveId = settings.LiveId;
         var item = _items.FirstOrDefault(candidate => candidate.Id == settings.LiveId);
@@ -61,16 +68,17 @@ public partial class MainWindow
         }
 
         _sessionLoaded = true;
+        ProfileCombo.SelectionChanged += ProfileChanged;
         QualityCombo.SelectionChanged += QualityModeChanged;
         SmoothEdgesCheckBox.Checked += SmoothEdges_Changed;
         SmoothEdgesCheckBox.Unchecked += SmoothEdges_Changed;
         FirefoxSessionCheckBox.Checked += FirefoxSessionChanged;
         FirefoxSessionCheckBox.Unchecked += FirefoxSessionChanged;
-        foreach (var toggle in new[] { StabilizeCheckBox, WallpaperInfoCheckBox })
-        {
-            toggle.Checked += SessionOptionChanged;
-            toggle.Unchecked += SessionOptionChanged;
-        }
+        WallpaperInfoCheckBox.Checked += SessionOptionChanged;
+        WallpaperInfoCheckBox.Unchecked += SessionOptionChanged;
+        StabilizeCheckBox.Click += RestartVideo;
+        AutoPause.Click += PerformanceChanged;
+        FpsCombo.SelectionChanged += PerformanceChanged;
         _clock.Start();
     }
 
@@ -92,14 +100,45 @@ public partial class MainWindow
         }
     }
 
+    private int SelectedFps => int.TryParse(FpsCombo.SelectedValue as string, out int fps) ? fps : 0;
+
+    private void PerformanceChanged(object sender, RoutedEventArgs e)
+    {
+        if (_changingProfile) return;
+        _wallpaper?.SetPerformance(SelectedFps, AutoPause.IsChecked == true);
+        SaveSession();
+    }
+
     private void QualityModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (QualityCombo.SelectedIndex == 1 && !Confirm4KMode())
+        if (_changingProfile) return;
+        if (SelectedVideoQuality == VideoQuality.High && !Confirm4KMode())
         {
-            QualityCombo.SelectedIndex = 0;
+            QualityCombo.SelectionChanged -= QualityModeChanged;
+            QualityCombo.SelectedItem = e.RemovedItems.Count > 0 ? e.RemovedItems[0] : QualityCombo.Items[0];
+            QualityCombo.SelectionChanged += QualityModeChanged;
             return;
         }
+        RestartVideo(sender, e);
+    }
+
+    private void ResetVideo_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyProfile("Balanced", Presets["Balanced"]);
+        ResetButton_Click(sender, e);
+    }
+
+    private void RestartVideo(object sender, RoutedEventArgs e)
+    {
         SaveSession();
+        if (_wallpaperSelection is not { } selection) return;
+        var next = selection with { Quality = SelectedVideoQuality, Stabilize = StabilizeCheckBox.IsChecked == true };
+        if (next == selection) return;
+        try { StartWallpaper(next, startPaused: _wallpaper?.IsManuallyPaused == true); }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            StatusText.Text = "Não foi possível reiniciar a live. Aplique o wallpaper novamente.";
+        }
     }
 
     private bool Confirm4KMode()
@@ -116,12 +155,14 @@ public partial class MainWindow
 
     private void SaveSession()
     {
-        if (!_sessionLoaded) return;
+        if (!_sessionLoaded || _changingProfile) return;
+        SyncProfile();
         var settings = new SessionSettings(_requestedLiveId, _activePlaylist?.ToString(),
-            QualityCombo.SelectedIndex == 1, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
+            SelectedVideoQuality == VideoQuality.High, (int)BrightnessSlider.Value, (int)ContrastSlider.Value,
             (int)SaturationSlider.Value, StabilizeCheckBox.IsChecked == true,
             WallpaperInfoCheckBox.IsChecked == true,
-            SmoothEdgesCheckBox.IsChecked == true, FirefoxSessionCheckBox.IsChecked == true);
+            SmoothEdgesCheckBox.IsChecked == true, FirefoxSessionCheckBox.IsChecked == true,
+            SelectedVideoQuality, SelectedFps, AutoPause.IsChecked == true, _profile, _custom);
         if (settings == _savedSession) return;
 
         string file = SessionPath;

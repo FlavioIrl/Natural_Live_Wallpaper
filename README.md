@@ -8,7 +8,7 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar 1.3.3 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.3/NaturalLifeWallpaper-1.3.3-win11-diagnostico-x64.exe): traz a correção de saída gráfica testada no Windows 11.
+- [Baixar 1.4.0 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.0/NaturalLifeWallpaper-1.4.0-win11-x64.exe) — beta com perfis de desempenho, limite de FPS e correção de 1440p.
 - [Baixar 1.3.1 para Windows 10 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.1/NaturalLifeWallpaper-1.3.1-win-x64.exe): pacote anterior, compatível com Windows 10 22H2.
 
 Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases).
@@ -18,8 +18,22 @@ Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https
 
 Um dos desafios do projeto é manter a qualidade da imagem sem pesar no uso diário do computador. Para isso, o app usa Direct3D 11 para renderizar o wallpaper e pode usar decodificação de vídeo por hardware quando disponível.
 
-- Use o modo **Desempenho** no dia a dia ou escolha o **Modo 4K** para fontes compatíveis.
-- A reprodução pausa automaticamente quando o wallpaper fica encoberto em todas as telas.
+Em **Configurações → Qualidade**, escolha um perfil. Os perfis prontos ativam a pausa automática e desativam a estabilização experimental.
+
+| Perfil | Resolução preferencial | Limite de FPS |
+| --- | --- | --- |
+| Econômico | 480p, sem suavização | 15 |
+| Equilibrado | Automática | 30 |
+| Qualidade | 1080p | 60 |
+| Personalizado | Última escolha manual | Ajustável |
+
+Alterar a resolução, o limite de FPS, a pausa automática, a suavização ou a estabilização ativa o perfil personalizado. Suas preferências anteriores são mantidas ao atualizar.
+
+No YouTube, **1440p e 4K** podem exigir reprodução por segmentos, com cerca de 10 minutos de atraso e sem áudio original. Se os segmentos forem incompatíveis ou indisponíveis, o app tenta a transmissão comum. A resolução recebida aparece no rodapé e pode diferir da resolução renderizada na tela.
+
+- Em **Configurações → Qualidade**, escolha a resolução preferencial do YouTube. A opção automática prioriza até 720p em PCs com até 4 GB de RAM e até 1080p nos demais. Também há opções de 480p a 1440p e o **Modo 4K** para fontes compatíveis.
+- Mantenha a taxa original ou limite a renderização a 60, 30, 24, 20, 15 ou 10 FPS. A taxa efetiva depende da fonte e do hardware. A aba mostra o desempenho medido durante a reprodução.
+- Por padrão, quando todas as telas ficam cobertas, o app libera o player e guarda a última imagem até a live voltar. Você pode desligar a pausa automática na aba **Qualidade**.
 - Pela bandeja do Windows, você pode pausar, remover o wallpaper, passar para outra favorita ou trocar a qualidade.
 - Quando a transmissão tem dados de localização disponíveis, o wallpaper pode mostrar o horário local e a temperatura.
 
@@ -27,9 +41,9 @@ Um dos desafios do projeto é manter a qualidade da imagem sem pesar no uso diá
 
 No **Catálogo**, clique em **Salvar** para guardar uma live no **Início**. Use a estrela para marcar as favoritas e encontrá-las primeiro.
 
-Com o wallpaper aplicado, abra **Configurações → Áudio**. Você pode combinar 19 sons ambientes, incluindo lo-fi instrumental. O volume de cada som vai de 0 a 100%. A mistura fica salva para aquela live. [Créditos das gravações](Assets/AudioCredits.txt)
+Com o wallpaper aplicado, abra **Configurações → Personalização → Áudio**. Você pode combinar 19 sons ambientes, incluindo lo-fi instrumental. Ative **Usar os mesmos volumes em todas as lives** para compartilhar a mistura atual e o volume original. Desative para recuperar os ajustes individuais. [Créditos das gravações](Assets/AudioCredits.txt)
 
-O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão quando ela tiver uma faixa de áudio. No YouTube, use o modo **Desempenho**. O áudio original ainda não está disponível no modo 4K por segmentos.
+O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão quando ela tiver uma faixa de áudio. Para ouvir o áudio original em uma live que usa segmentos, escolha a resolução automática.
 
 ## Catálogo
 
@@ -39,7 +53,7 @@ O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão 
 
 ## Quando o YouTube pedir verificação
 
-Se uma live tocar no Firefox depois do login, mas continuar indisponível no wallpaper, experimente **Configurações → Reprodução do YouTube → Usar minha sessão do Firefox**. A opção vem desligada por padrão.
+Se uma live tocar no Firefox depois do login, mas continuar indisponível no wallpaper, experimente **Configurações → Conexão → Usar minha sessão do Firefox**. A opção vem desligada por padrão.
 
 ## Enviar feedback
 

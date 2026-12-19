@@ -12,6 +12,28 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private int _frameQueued;
+    private int _fpsLimit;
+    private double _nextFrame;
+    private bool _autoPause = true;
+
+    public void SetPerformance(int fpsLimit, bool autoPause)
+    {
+        _fpsLimit = fpsLimit;
+        _nextFrame = 0;
+        _autoPause = autoPause;
+    }
+
+    private bool ShouldSkipFrame()
+    {
+        if (_fpsLimit <= 0) return false;
+        double now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double interval = (double)System.Diagnostics.Stopwatch.Frequency / _fpsLimit;
+        // Keep the fractional deadline across frames, including 30 -> 24 FPS.
+        if (_hasFrame && !_redrawFrame && now + interval * 0.08 < _nextFrame) return true;
+        _nextFrame = now - _nextFrame > interval || _nextFrame == 0 || _redrawFrame
+            ? now + interval : _nextFrame + interval;
+        return false;
+    }
     private long _sampleStart;
     private long _lastRenderTime;
     private long _longestGap;
@@ -24,14 +46,15 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private int _originalVolume;
     private bool _requestedAudio;
     private bool _audioFallback;
-    public bool UsesSegmentedVideo => _youtubeDvr != null ||
-        (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url));
+    private bool PreferSegments => !isVideo && !_youtubeDvrFailed &&
+        quality is (VideoQuality.QuadHd or VideoQuality.High) && YoutubeDvrStream.Supports(url);
+    public bool UsesSegmentedVideo => _youtubeDvr != null || PreferSegments;
 
     public string OriginalAudioStatus
     {
         get
         {
-            if (UsesSegmentedVideo) return "Para ouvir esta live, escolha o modo Desempenho.";
+            if (UsesSegmentedVideo) return "Para ouvir esta live, selecione a resolução automática na aba Qualidade.";
             if (IsSuspended || IsManuallyPaused) return "Reprodução pausada.";
             if (_audioFallback) return "Não foi possível abrir o áudio. O vídeo continua sem som.";
             if (!_hasFrame || _player == null) return "Conectando…";
@@ -72,6 +95,14 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private DateTimeOffset? _loadDeadline;
 
     private Bitmap? _cover;
+    private Bitmap? _still;
+
+    private void SetStill(Bitmap? image)
+    {
+        foreach (var window in _windows) window.SetStill(image);
+        _still?.Dispose();
+        _still = image;
+    }
     private bool _hasFrame;
     private DispatcherOperation? _startup;
     public bool IsSuspended { get; private set; }
@@ -124,7 +155,14 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void CheckCoverage(object? sender, EventArgs args)
     {
-        _redrawFrame |= WallpaperCoverage.Update(_windows);
+        if (_autoPause)
+            _redrawFrame |= WallpaperCoverage.Update(_windows);
+        else
+            foreach (var window in _windows)
+            {
+                _redrawFrame |= window.IsCovered;
+                window.IsCovered = false;
+            }
         UpdatePlaybackForCoverage(IsManuallyPaused || _windows.All(window => window.IsCovered));
         if (IsSuspended || !_hasFrame) return;
         long now = Environment.TickCount64;
@@ -152,8 +190,25 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         {
             if (IsSuspended) return;
             IsSuspended = true;
+            if (_hasFrame && !IsManuallyPaused)
+            {
+                try
+                {
+                    SetStill(_d3d11 is null ? (Bitmap?)_frame?.Clone() : _d3d11.CaptureFrame(_color));
+                }
+                catch (Exception error) when (error is ExternalException or SharpGenException or ArgumentException)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Wallpaper snapshot: {0}", error);
+                }
+            }
             foreach (var window in _windows) window.SetPaused(true);
             ReleasePlayer();
+            foreach (var window in _windows)
+            {
+                window.EnableSoftwareWallpaper();
+                // Paint before the desktop becomes visible, even between coverage checks.
+                if (_still is not null) window.Refresh();
+            }
             return;
         }
 
@@ -161,7 +216,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         foreach (var window in _windows)
         {
             window.SetPaused(false);
-            if (!_hasFrame && !window.IsCovered) window.Invalidate();
+            if (!_hasFrame && _still is null && !window.IsCovered) window.Invalidate();
             if (!window.IsCovered)
             {
                 width = Math.Max(width, window.Monitor.Bounds.Width);
@@ -191,9 +246,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         try
         {
             _player = CreatePlayer();
-            if (!isVideo && !_youtubeDvrFailed && quality == VideoQuality.High && YoutubeDvrStream.Supports(url))
+            if (PreferSegments)
             {
-                try { _youtubeDvr = new YoutubeDvrStream(url, useFirefoxSession); }
+                try { _youtubeDvr = new YoutubeDvrStream(url, quality, useFirefoxSession); }
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
             }
             _requestedAudio = _youtubeDvr == null && !_audioFallback && _originalVolume > 0;
@@ -283,6 +338,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
         try
         {
+            if (updated && ShouldSkipFrame())
+            {
+                player.SkipFrame();
+                return;
+            }
             Size source = player.GetDisplaySize();
             bool ready = !source.IsEmpty;
             if (!ready)
@@ -308,6 +368,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
                 DrawSoftwareFrame(player, size, ready);
             if (!ready) return;
             _renderedSize = size;
+            if (_still is not null) SetStill(null);
             _redrawFrame = false;
             _hasFrame = true;
             if (updated && _sampleStart != 0)
@@ -408,6 +469,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void ResetSample()
     {
+        _nextFrame = 0;
         _sampleStart = 0;
         _sampleFrames = 0;
         _longestGap = 0;
@@ -445,6 +507,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         foreach (WallpaperForm window in _windows)
             window.Dispose();
         _windows.Clear();
+        _still?.Dispose();
         _cover?.Dispose();
     }
 }

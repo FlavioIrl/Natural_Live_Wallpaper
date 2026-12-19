@@ -2,13 +2,26 @@ using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
-public enum VideoQuality { Performance, High }
+public enum VideoQuality { Performance, High, Low, Hd, FullHd, QuadHd }
 
 internal sealed class MpvPlayer : IDisposable
 {
     private const string Dll = "libmpv-2.dll";
+    // Use installed capacity so the selected stream stays stable across pauses.
+    private static readonly int PerformanceHeight =
+        new Microsoft.VisualBasic.Devices.ComputerInfo().TotalPhysicalMemory <= 4UL * 1024 * 1024 * 1024
+            ? 720 : 1080;
 
-    private enum RenderParameterType { ApiType = 1, BlockForTargetTime = 12, Size = 17, Format = 18, Stride = 19, Pixels = 20, D3D11Init = 21, D3D11Target = 22 }
+    private static int PreferredHeight(VideoQuality quality) => quality switch
+    {
+        VideoQuality.Low => 480,
+        VideoQuality.Hd => 720,
+        VideoQuality.FullHd => 1080,
+        VideoQuality.QuadHd => 1440,
+        _ => PerformanceHeight
+    };
+
+    private enum RenderParameterType { ApiType = 1, BlockForTargetTime = 12, SkipRendering = 13, Size = 17, Format = 18, Stride = 19, Pixels = 20, D3D11Init = 21, D3D11Target = 22 }
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly struct RenderParameter(RenderParameterType type, IntPtr data)
@@ -115,7 +128,7 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("aid", "no");
             if (loopVideo) SetOption("loop-file", "inf");
             bool highQuality = quality == VideoQuality.High;
-            SetOption("ytdl-format", highQuality ? "bv*" : "bv*[height<=1080]/wv*");
+            SetOption("ytdl-format", highQuality ? "bv*" : $"bv*[height<={PreferredHeight(quality)}]/wv*");
             string extractorOptions = highQuality ? "format-sort=%10%height,fps,format-sort-force="
                 : "format-sort=%7%res,fps";
             if (useFirefoxSession) extractorOptions += ",cookies-from-browser=firefox,js-runtimes=node";
@@ -157,7 +170,8 @@ internal sealed class MpvPlayer : IDisposable
         {
             if (YoutubeDvrStream.Supports(url))
                 Command("set", "ytdl-format", quality == VideoQuality.High
-                    ? "bv*+ba/b/bv*" : "bv*[height<=1080]+ba/b[height<=1080]/bv*[height<=1080]/wv*");
+                    ? "bv*+ba/b/bv*"
+                    : $"bv*[height<={PreferredHeight(quality)}]+ba/b[height<={PreferredHeight(quality)}]/bv*[height<={PreferredHeight(quality)}]/wv*");
             SetOriginalVolume(volume);
         }
         Command("loadfile", url);
@@ -232,6 +246,19 @@ internal sealed class MpvPlayer : IDisposable
             if (value != IntPtr.Zero)
                 mpv_free(value);
         }
+    }
+
+    // Consume the update without drawing it so libmpv continues scheduling frames.
+    public unsafe void SkipFrame()
+    {
+        int skip = 1, block = 0;
+        RenderParameter* parameters = stackalloc RenderParameter[]
+        {
+            new(RenderParameterType.SkipRendering, (IntPtr)(&skip)),
+            new(RenderParameterType.BlockForTargetTime, (IntPtr)(&block)),
+            default
+        };
+        Check(mpv_render_context_render(_renderer, parameters), "limite de quadros");
     }
 
     public bool HasFrameUpdate() => (mpv_render_context_update(_renderer) & 1) != 0;

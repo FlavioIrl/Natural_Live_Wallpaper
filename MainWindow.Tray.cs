@@ -40,9 +40,11 @@ public partial class MainWindow
         var stop = Item("Remover wallpaper", StopWallpaper);
         var next = Item("Próxima favorita", PlayNextFavoriteFromTray);
         var quality = new Forms.ToolStripMenuItem("Opções de qualidade") { Padding = itemPadding };
-        var performance = Item("Desempenho", () => SetTrayQuality(VideoQuality.Performance));
-        var high = Item("Modo 4K", () => SetTrayQuality(VideoQuality.High));
-        quality.DropDownItems.AddRange([performance, high]);
+        var choices = QualityCombo.Items.Cast<System.Windows.Controls.ComboBoxItem>()
+            .Select(option => (Quality: (VideoQuality)option.Tag,
+                Menu: Item(option.Content.ToString()!, () => SetTrayQuality((VideoQuality)option.Tag))))
+            .ToArray();
+        foreach (var choice in choices) quality.DropDownItems.Add(choice.Menu);
         if (quality.DropDown is Forms.ToolStripDropDownMenu qualityMenu)
         {
             qualityMenu.ShowImageMargin = false;
@@ -66,14 +68,13 @@ public partial class MainWindow
             stop.Enabled = StopButton.IsEnabled;
             next.Enabled = FindNextFavorite() is not null;
             var activeQuality = _wallpaperSelection?.Quality ?? SelectedVideoQuality;
-            performance.Checked = activeQuality == VideoQuality.Performance;
-            high.Checked = activeQuality == VideoQuality.High;
+            foreach (var choice in choices) choice.Menu.Checked = choice.Quality == activeQuality;
         };
         return menu;
     }
 
     private VideoQuality SelectedVideoQuality =>
-        QualityCombo.SelectedIndex == 1 ? VideoQuality.High : VideoQuality.Performance;
+        QualityCombo.SelectedValue is VideoQuality quality ? quality : VideoQuality.Performance;
 
     private void ToggleTrayPause()
     {
@@ -119,7 +120,7 @@ public partial class MainWindow
         }
 
         QualityCombo.SelectionChanged -= QualityModeChanged;
-        QualityCombo.SelectedIndex = quality == VideoQuality.High ? 1 : 0;
+        QualityCombo.SelectedValue = quality;
         QualityCombo.SelectionChanged += QualityModeChanged;
         SaveSession();
     }

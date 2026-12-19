@@ -14,6 +14,7 @@ internal sealed class YoutubeDvrStream : IDisposable
 {
     private const int DelaySeconds = 600;
     private const int BlockSeconds = 30;
+    private readonly string _dashFormat;
     private const string DashFormat = "bv*[height>1080][ext=webm][protocol=http_dash_segments_generator]";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly record struct Source(Uri Url, string FormatId, double SegmentSeconds);
@@ -30,8 +31,9 @@ internal sealed class YoutubeDvrStream : IDisposable
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.Host == "www.youtube.com" && uri.AbsolutePath == "/watch";
 
-    public YoutubeDvrStream(string videoUrl, bool useFirefoxSession = false)
+    public YoutubeDvrStream(string videoUrl, VideoQuality quality, bool useFirefoxSession)
     {
+        _dashFormat = DashFormat + (quality == VideoQuality.QuadHd ? "[height<=1440]" : "[height<=2160]");
         _videoUrl = videoUrl;
         _useFirefoxSession = useFirefoxSession;
         _listener.Start();
@@ -81,7 +83,7 @@ internal sealed class YoutubeDvrStream : IDisposable
     {
         try
         {
-            var source = await ResolveAsync(DashFormat, token).ConfigureAwait(false);
+            var source = await ResolveAsync(_dashFormat, token).ConfigureAwait(false);
             int delaySegments = (int)Math.Ceiling(DelaySeconds / source.SegmentSeconds);
             int blockSize = Math.Max(1, (int)Math.Round(BlockSeconds / source.SegmentSeconds));
             double blockDuration = blockSize * source.SegmentSeconds;
@@ -99,7 +101,7 @@ internal sealed class YoutubeDvrStream : IDisposable
                     error is HttpRequestException or IOException or OperationCanceledException)
                 {
                     // YouTube's source URLs expire. Retry from the same segment with a fresh URL.
-                    var renewed = await ResolveAsync($"{DashFormat}[format_id={source.FormatId}]", token).ConfigureAwait(false);
+                    var renewed = await ResolveAsync($"{_dashFormat}[format_id={source.FormatId}]", token).ConfigureAwait(false);
                     if (renewed.SegmentSeconds != source.SegmentSeconds)
                         throw new IOException("A duração dos segmentos mudou.");
                     source = renewed;
