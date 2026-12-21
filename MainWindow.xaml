@@ -9,7 +9,55 @@
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <ResourceDictionary Source="WallpaperTheme.xaml"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="WallpaperTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="GalleryRowTemplate">
+                            <StackPanel Margin="0,0,0,20" Background="Transparent">
+                                <DockPanel Margin="0,0,14,8">
+                                    <StackPanel x:Name="RowArrows" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0" Visibility="Collapsed">
+                                        <Button x:Name="RowPrevious" Content="‹" FontSize="18" Width="32" Padding="0,1" Tag="{Binding ElementName=RowViewer}"
+                                                AutomationProperties.Name="Lives anteriores" Click="PreviousLives_Click"/>
+                                        <Button x:Name="RowNext" Content="›" FontSize="18" Width="32" Padding="0,1" Margin="4,0,0,0" Tag="{Binding ElementName=RowViewer}"
+                                                AutomationProperties.Name="Próximas lives" Click="NextLives_Click"/>
+                                    </StackPanel>
+                                    <Button DockPanel.Dock="Right" DataContext="{Binding Section}" Click="StartPlaylist_Click" Content="▶  Reproduzir playlist" Padding="9,4">
+                                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding IsPlaylist}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                        </Style></Button.Style>
+                                    </Button>
+                                    <TextBlock Text="{Binding Section.Name}" FontSize="20" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <Grid ClipToBounds="True">
+                                <ScrollViewer x:Name="RowViewer" Background="Transparent" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                              Tag="{Binding ElementName=RowArrows}" ScrollChanged="RowViewer_Changed" Loaded="RowViewer_Loaded"
+                                              MouseLeave="GalleryRow_MouseLeave">
+                                    <ItemsControl ItemsSource="{Binding Lives}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <local:LiveTile Loaded="LiveTile_Loaded" Unloaded="CoverCard_Unloaded" SelectionRequested="TileSelection_Click" Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" SaveRequested="SaveLive_Click" ApplyRequested="ApplyTile_Click" PlaylistRequested="TilePlaylist_Click"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                    <Rectangle Width="36" Opacity="0" HorizontalAlignment="Left" IsHitTestVisible="False">
+                                        <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#C475F5B9"/><GradientStop Color="#0075F5B9" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+                                    </Rectangle>
+                                    <Rectangle Width="36" Opacity="0" HorizontalAlignment="Right" IsHitTestVisible="False">
+                                        <Rectangle.Fill><LinearGradientBrush StartPoint="1,0" EndPoint="0,0"><GradientStop Color="#C475F5B9"/><GradientStop Color="#0075F5B9" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+                                    </Rectangle>
+                                </Grid>
+                                <TextBlock Text="Nenhuma câmera disponível agora." Foreground="{StaticResource Muted}" Visibility="{Binding EmptyVisibility}"/>
+                            </StackPanel>
+                        </DataTemplate>
+
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid>
@@ -168,52 +216,7 @@
             </StackPanel>
             <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
                           ScrollChanged="GalleryScroll_Changed">
-                <ItemsControl x:Name="CategoryTiles">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,0,0,20" Background="Transparent">
-                                <DockPanel Margin="0,0,14,8">
-                                    <StackPanel x:Name="RowArrows" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0" Visibility="Collapsed">
-                                        <Button x:Name="RowPrevious" Content="‹" FontSize="18" Width="32" Padding="0,1" Tag="{Binding ElementName=RowViewer}"
-                                                AutomationProperties.Name="Lives anteriores" Click="PreviousLives_Click"/>
-                                        <Button x:Name="RowNext" Content="›" FontSize="18" Width="32" Padding="0,1" Margin="4,0,0,0" Tag="{Binding ElementName=RowViewer}"
-                                                AutomationProperties.Name="Próximas lives" Click="NextLives_Click"/>
-                                    </StackPanel>
-                                    <Button DockPanel.Dock="Right" DataContext="{Binding Section}" Click="StartPlaylist_Click" Content="▶  Reproduzir playlist" Padding="9,4">
-                                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                            <Style.Triggers><DataTrigger Binding="{Binding IsPlaylist}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                                        </Style></Button.Style>
-                                    </Button>
-                                    <TextBlock Text="{Binding Section.Name}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </DockPanel>
-                                <Grid ClipToBounds="True">
-                                <ScrollViewer x:Name="RowViewer" Background="Transparent" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                              Tag="{Binding ElementName=RowArrows}" ScrollChanged="RowViewer_Changed" Loaded="RowViewer_Loaded"
-                                              MouseLeave="GalleryRow_MouseLeave">
-                                    <ItemsControl ItemsSource="{Binding Lives}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <local:LiveTile Loaded="LiveTile_Loaded" Unloaded="CoverCard_Unloaded" Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" SaveRequested="SaveLive_Click" ApplyRequested="ApplyTile_Click"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                    <Rectangle Width="36" Opacity="0" HorizontalAlignment="Left" IsHitTestVisible="False">
-                                        <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#C475F5B9"/><GradientStop Color="#0075F5B9" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
-                                    </Rectangle>
-                                    <Rectangle Width="36" Opacity="0" HorizontalAlignment="Right" IsHitTestVisible="False">
-                                        <Rectangle.Fill><LinearGradientBrush StartPoint="1,0" EndPoint="0,0"><GradientStop Color="#C475F5B9"/><GradientStop Color="#0075F5B9" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
-                                    </Rectangle>
-                                </Grid>
-                                <TextBlock Text="Nenhuma câmera disponível agora." Foreground="{StaticResource Muted}" Visibility="{Binding EmptyVisibility}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl x:Name="CategoryTiles" ItemTemplate="{StaticResource GalleryRowTemplate}"/>
             </ScrollViewer>
 
             <Canvas x:Name="TileOverlay" Grid.RowSpan="2" Panel.ZIndex="5"/>
@@ -242,22 +245,105 @@
                         <Border x:Name="HeroPhoto" CornerRadius="9"/>
                         <Border x:Name="LiveBadge" Background="#D0101214" CornerRadius="8" Padding="7,3"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
-                            <TextBlock DataContext="{Binding SelectedItem, ElementName=CatalogList}" Style="{StaticResource StreamBadge}"/>
+                            <TextBlock Style="{StaticResource StreamBadge}"/>
                         </Border>
                         <Button x:Name="FavoriteButton" Click="FavoriteButton_Click" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 Background="#E01B2421" FontFamily="Segoe UI Symbol" FontSize="15"
                                 Width="44" Height="36" Padding="0" Margin="8"/>
                     </Grid>
+                    <StackPanel x:Name="PlaylistPlaybackPanel" Visibility="Collapsed" Margin="0,12,0,4">
+                        <TextBlock x:Name="PlayingPlaylistName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="PlayingPlaylistLive" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock x:Name="PlaylistCountdown" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                        <UniformGrid Columns="2">
+                            <Button x:Name="PreviousPlaylistLive" Content="Live anterior" Click="PreviousPlaylistLive_Click"
+                                    Padding="5,7" Margin="0,0,3,0"/>
+                            <Button x:Name="NextPlaylistLive" Content="Próxima live" Click="NextPlaylistLive_Click"
+                                    Padding="5,7" Margin="3,0,0,0"/>
+                        </UniformGrid>
+                        <Border Margin="0,12,0,0" CornerRadius="10" BorderBrush="{StaticResource Line}"
+                                BorderThickness="1" Background="{StaticResource SidebarBrush}">
+                            <StackPanel>
+                                <ToggleButton x:Name="PlaylistTimingEditor" Content="Definir duração"
+                                              Checked="PlaylistTimingEditor_Changed" Unchecked="PlaylistTimingEditor_Changed">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="TimingHeader" Background="Transparent" CornerRadius="9" Padding="10,9"
+                                                    BorderBrush="Transparent" BorderThickness="1">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                               Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                                                      TextElement.Foreground="{StaticResource TextBrush}"
+                                                                      TextElement.FontWeight="SemiBold"/>
+                                                    <Path x:Name="TimingChevron" Grid.Column="2" Data="M 0,0 L 4,4 L 8,0"
+                                                          Stroke="{StaticResource Muted}" StrokeThickness="1.5"
+                                                          VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="TimingHeader" Property="Background" Value="{StaticResource InputBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="TimingHeader" Property="Background" Value="{StaticResource InputBrush}"/>
+                                                    <Setter TargetName="TimingChevron" Property="Data" Value="M 0,4 L 4,0 L 8,4"/>
+                                                    <Setter TargetName="TimingChevron" Property="Stroke" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="TimingHeader" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <Border x:Name="PlaylistTimingReveal" Height="0" Opacity="0" ClipToBounds="True" Visibility="Collapsed">
+                                    <StackPanel x:Name="PlaylistTimingForm" Margin="10,9,10,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="118"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="PlaylistDurationValue" MaxLength="4" Height="34" Margin="0,0,8,0"
+                                                     AutomationProperties.Name="Duração da playlist"/>
+                                            <ComboBox x:Name="PlaylistDurationUnit" Grid.Column="1" Height="34" SelectedIndex="0"
+                                                      AutomationProperties.Name="Unidade da duração">
+                                                <ComboBoxItem Content="Minutos"/>
+                                                <ComboBoxItem Content="Horas"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <UniformGrid Columns="2" Margin="0,8,0,0">
+                                            <Button Content="Salvar duração" Click="SavePlaylistDuration_Click" Padding="5,7" Margin="0,0,3,0"/>
+                                            <Button Content="Só manual" Click="ClearPlaylistDuration_Click" Padding="5,7" Margin="3,0,0,0"/>
+                                        </UniformGrid>
+                                        <TextBlock x:Name="PlaylistTimingFeedback" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <TextBlock x:Name="PreviewLocation" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
                     <TextBlock x:Name="PreviewMeta" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
                     <DockPanel Margin="0,10,0,0">
-                        <Button DockPanel.Dock="Right" Width="36" Padding="0" Margin="6,0,0,0" Click="SaveLive_Click"
+                        <Button x:Name="HomeSaveButton" DockPanel.Dock="Right" Width="36" Padding="0" Margin="6,0,0,0" Click="SaveLive_Click"
                                 Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" ToolTip="Remover das salvas" AutomationProperties.Name="Remover das salvas"/>
                         <Button Click="ApplyButton_Click" Background="#CC405953" FontWeight="SemiBold">
                             <TextBlock x:Name="ApplyLabel" Text="Aplicar wallpaper"/>
                         </Button>
                     </DockPanel>
                     <Button Margin="0,12,0,0" Click="OpenQuality_Click" Content="Qualidade e imagem"/>
+                    <Button x:Name="LivePlaylistButton" Margin="0,8,0,0" Click="LivePlaylist_Click"
+                            AutomationProperties.Name="Playlists da live" ToolTip="Adicionar a uma playlist">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0"/>
+                            <TextBlock Text="Salvar em playlist"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -265,20 +351,35 @@
             <Grid Margin="0,0,15,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <DockPanel Margin="0,0,0,14">
                     <Button DockPanel.Dock="Right" Content="Explorar catálogo" Click="OpenCatalog_Click" Margin="12,0,0,0"/>
                     <TextBlock Text="Lives salvas" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
-                <StackPanel x:Name="EmptySavedLives" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
-                    <TextBlock Text="Nenhuma live salva ainda" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
-                    <TextBlock Text="Abra o catálogo e use Salvar nas lives que quiser guardar." Foreground="{StaticResource Muted}"
+                <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                    <ComboBox x:Name="HomeCategoryFilter" Width="155" Height="32" Margin="0,0,10,6"
+                              AutomationProperties.Name="Categoria" SelectionChanged="HomeFilters_Changed"/>
+                    <CheckBox x:Name="HomeFavoritesFilter" Content="Favoritas" Foreground="{StaticResource TextBrush}"
+                              VerticalAlignment="Center" Margin="0,0,12,6" Checked="HomeFilters_Changed" Unchecked="HomeFilters_Changed"/>
+                    <CheckBox x:Name="HomePlaylistsOnly" Content="Playlists" Foreground="{StaticResource TextBrush}"
+                              VerticalAlignment="Center" Margin="0,0,0,6"
+                              Checked="HomePlaylistsOnly_Changed" Unchecked="HomePlaylistsOnly_Changed"/>
+                </WrapPanel>
+                <ScrollViewer x:Name="HomePlaylistRowsScroll" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,8"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="HomePlaylistRows" ItemTemplate="{StaticResource GalleryRowTemplate}"/>
+                </ScrollViewer>
+                <StackPanel x:Name="EmptySavedLives" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+                    <TextBlock x:Name="HomeEmptyTitle" Text="Nenhuma live salva ainda" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                    <TextBlock x:Name="HomeEmptyHint" Text="Abra o catálogo e use Salvar nas lives que quiser guardar." Foreground="{StaticResource Muted}"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
                 </StackPanel>
-                <ListBox x:Name="CatalogList" Grid.Row="1" SelectionChanged="CatalogList_SelectionChanged"
+                <ListBox x:Name="CatalogList" Grid.Row="3" SelectionChanged="CatalogList_SelectionChanged"
                          Background="Transparent" BorderThickness="0" Padding="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
@@ -461,7 +562,7 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <TextBlock x:Name="SegmentHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0" Foreground="#FFE5AC"
-                                               Text="Em 1440p e 4K, o YouTube pode usar segmentos com cerca de 10 minutos de atraso e sem áudio original. Se não houver segmentos, o app tenta a transmissão comum."/>
+                                               Text="Em 1440p e 4K, o YouTube pode usar segmentos com um breve atraso e sem áudio original. Se não houver segmentos, o app tenta a transmissão comum."/>
                                     <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,0"/>
                                     <DockPanel Margin="0,14,0,0">
                                         <ComboBox x:Name="FpsCombo" SelectedIndex="0" SelectedValuePath="Tag" DockPanel.Dock="Right"
@@ -567,6 +668,20 @@
 
         <Border Grid.Row="3" Grid.ColumnSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
             <DockPanel>
+                <Border x:Name="AppUpdateBanner" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="{StaticResource InputBrush}" BorderBrush="{StaticResource Line}"
+                        BorderThickness="0,0,0,1" Padding="19,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                            <Button x:Name="AppUpdateLater" Content="Mais tarde" Click="AppUpdateLater_Click"
+                                    Padding="10,5" Margin="0,0,6,0"/>
+                            <Button x:Name="AppUpdateInstall" Content="Atualizar agora" Click="AppUpdateInstall_Click"
+                                    Padding="10,5" Background="#CC405953" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <TextBlock x:Name="AppUpdateText" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                </Border>
                 <Border x:Name="GraphicsFallbackNotice" DockPanel.Dock="Top" Visibility="Collapsed"
                         Background="#302820" BorderBrush="#665137" BorderThickness="0,0,0,1" Padding="19,8">
                     <TextBlock x:Name="GraphicsFallbackNoticeText" Foreground="#FFD797" TextWrapping="Wrap"

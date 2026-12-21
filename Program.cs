@@ -52,6 +52,9 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
 
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; } = true;
+
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 

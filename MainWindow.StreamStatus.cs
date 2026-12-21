@@ -22,12 +22,13 @@ public partial class MainWindow
     private async Task RefreshStreamStatusAsync()
     {
         _nextStatusCheck = DateTimeOffset.MaxValue;
+        int catalogRevision = _catalogRevision;
         var token = _weatherLifetime.Token;
         bool full = DateTimeOffset.UtcNow >= _nextFullCheck;
         bool changed = false;
         try
         {
-            foreach (var item in _items)
+            foreach (var item in _items.ToArray())
             {
                 token.ThrowIfCancellationRequested();
                 if (item.IsVideo) continue;
@@ -44,6 +45,7 @@ public partial class MainWindow
                     continue;
                 }
                 token.ThrowIfCancellationRequested();
+                if (catalogRevision != _catalogRevision) return;
                 if (online is null) continue;
                 bool moved = (item.IsOnline == false) != !online.Value;
                 item.SetOnline(online.Value);
@@ -56,7 +58,11 @@ public partial class MainWindow
             if (full) _nextFullCheck = DateTimeOffset.UtcNow.AddMinutes(30);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { _nextStatusCheck = DateTimeOffset.UtcNow.AddMinutes(5); }
+        finally
+        {
+            _nextStatusCheck = catalogRevision == _catalogRevision
+                ? DateTimeOffset.UtcNow.AddMinutes(5) : DateTimeOffset.MinValue;
+        }
     }
 
     private async Task<bool?> ProbeStreamAsync(Uri uri, bool twitch, CancellationToken token)

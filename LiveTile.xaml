@@ -43,9 +43,13 @@
                         </DockPanel>
                     </Border>
                     <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Button Click="Apply_Click" Style="{DynamicResource CardApplyButton}"
+                            Padding="8,10" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
                     <UniformGrid Columns="2">
-                        <Button x:Name="Save" Style="{DynamicResource {x:Type Button}}" Click="Save_Click" Padding="4,8" Margin="0,0,3,0"/>
-                        <Button Click="Apply_Click" Style="{DynamicResource CardApplyButton}" Padding="4,8" Margin="3,0,0,0"/>
+                        <Button x:Name="Save" Style="{DynamicResource {x:Type Button}}"
+                                Click="Save_Click" Padding="4,6" Margin="0,0,3,0"/>
+                        <Button x:Name="TilePlaylistButton" Click="Playlist_Click" Content="Salvar em playlist"
+                                Padding="4,6" Margin="3,0,0,0"/>
                     </UniformGrid>
                 </StackPanel>
             </Border>

@@ -123,7 +123,8 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("demuxer-max-back-bytes", "8388608");
             SetOption("cache-secs", "20");
             SetOption("cache-pause", "yes");
-            SetOption("cache-pause-initial", "yes");
+            // Let live playback start as soon as frames arrive. Keep buffering on underruns.
+            SetOption("cache-pause-initial", loopVideo ? "yes" : "no");
             SetOption("cache-pause-wait", "3");
             SetOption("aid", "no");
             if (loopVideo) SetOption("loop-file", "inf");

@@ -12,8 +12,8 @@ namespace NaturalLifeWallpaper;
 
 internal sealed class YoutubeDvrStream : IDisposable
 {
-    private const int DelaySeconds = 600;
     private const int BlockSeconds = 15;
+    private const int PrefetchSeconds = 10;
     private readonly string _dashFormat;
     private const string DashFormat = "bv*[height>1080][ext=webm][protocol=http_dash_segments_generator]";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -84,9 +84,10 @@ internal sealed class YoutubeDvrStream : IDisposable
         try
         {
             var source = await ResolveAsync(_dashFormat, token).ConfigureAwait(false);
-            int delaySegments = (int)Math.Ceiling(DelaySeconds / source.SegmentSeconds);
             int blockSize = Math.Max(1, (int)Math.Round(BlockSeconds / source.SegmentSeconds));
             double blockDuration = blockSize * source.SegmentSeconds;
+            // Leave room to fetch a full block while YouTube publishes new segments.
+            int delaySegments = blockSize + (int)Math.Ceiling(PrefetchSeconds / source.SegmentSeconds);
             int sequence = Math.Max(0, await GetHeadAsync(source.Url, token).ConfigureAwait(false) - delaySegments);
             var playback = new Stopwatch();
             int blockIndex = 0;
@@ -107,8 +108,7 @@ internal sealed class YoutubeDvrStream : IDisposable
                     source = renewed;
                     block = await FetchBlockAsync(source.Url, sequence, blockSize, token).ConfigureAwait(false);
                 }
-                // Have the next 30 seconds ready 10 seconds before the current block ends.
-                var wait = TimeSpan.FromSeconds(blockDuration * blockIndex - 10) - playback.Elapsed;
+                var wait = TimeSpan.FromSeconds(blockDuration * blockIndex - PrefetchSeconds) - playback.Elapsed;
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, token).ConfigureAwait(false);
                 await writer.WriteAsync(block, token).ConfigureAwait(false);
                 if (blockIndex == 0) playback.Start();

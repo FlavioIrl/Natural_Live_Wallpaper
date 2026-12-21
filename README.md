@@ -8,10 +8,18 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar 1.4.0 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.0/NaturalLifeWallpaper-1.4.0-win11-x64.exe) — beta com perfis de desempenho, limite de FPS e correção de 1440p.
-- [Baixar 1.3.1 para Windows 10 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.3.1/NaturalLifeWallpaper-1.3.1-win-x64.exe): pacote anterior, compatível com Windows 10 22H2.
+- [Baixar 1.4.1 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.1/NaturalLifeWallpaper-1.4.1-win11-x64.exe)
+- [Baixar 1.4.1 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.1/NaturalLifeWallpaper-1.4.1-win10-x64.exe)
 
 Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases).
+
+### Atualizações pelo aplicativo
+
+Nas versões com atualização integrada, o aplicativo consulta as Releases do GitHub ao abrir e a cada seis horas. Também é possível usar **Verificar atualizações** no menu da bandeja. **Mais tarde** adia o aviso daquela versão por 24 horas.
+
+Ao escolher **Atualizar agora** em uma instalação normal, o aplicativo baixa o pacote para o seu Windows, verifica o tamanho e o SHA-256 publicado pelo GitHub e fecha antes de abrir o instalador. Use a pasta já selecionada pelo instalador para substituir a versão anterior. Favoritos, lives salvas, playlists e preferências ficam no AppData e são mantidos. Cópias abertas fora de uma instalação levam à página da Release.
+
+Para disponibilizar uma atualização, incremente `<Version>` em `NaturalLifeWallpaper.csproj`, gere o instalador com `installer/Build-Beta.ps1` e publique uma Release com a tag `vMAJOR.MINOR.PATCH`. Envie como anexo `NaturalLifeWallpaper-MAJOR.MINOR.PATCH-win11-x64.exe` e, se houver suporte ao Windows 10, o arquivo correspondente `-win10-x64.exe`. O verificador oferece versões numeradas mais novas com instalador compatível e SHA-256 nos metadados da Release. Uma Release numerada pode estar marcada como pré-lançamento, como a 1.4.0. Tags com sufixos como `-teste` ficam fora da consulta.
 
 
 ## Reprodução e desempenho
@@ -29,7 +37,7 @@ Em **Configurações → Qualidade**, escolha um perfil. Os perfis prontos ativa
 
 Alterar a resolução, o limite de FPS, a pausa automática, a suavização ou a estabilização ativa o perfil personalizado. Suas preferências anteriores são mantidas ao atualizar.
 
-No YouTube, **1440p e 4K** podem exigir reprodução por segmentos, com cerca de 10 minutos de atraso e sem áudio original. Se os segmentos forem incompatíveis ou indisponíveis, o app tenta a transmissão comum. A resolução recebida aparece no rodapé e pode diferir da resolução renderizada na tela.
+No YouTube, **1440p e 4K** podem exigir reprodução por segmentos, com um breve atraso e sem áudio original. Se os segmentos forem incompatíveis ou indisponíveis, o app tenta a transmissão comum. A resolução recebida aparece no rodapé e pode diferir da resolução renderizada na tela.
 
 - Em **Configurações → Qualidade**, escolha a resolução preferencial do YouTube. A opção automática prioriza até 720p em PCs com até 4 GB de RAM e até 1080p nos demais. Também há opções de 480p a 1440p e o **Modo 4K** para fontes compatíveis.
 - Mantenha a taxa original ou limite a renderização a 60, 30, 24, 20, 15 ou 10 FPS. A taxa efetiva depende da fonte e do hardware. A aba mostra o desempenho medido durante a reprodução.
@@ -46,6 +54,15 @@ Com o wallpaper aplicado, abra **Configurações → Personalização → Áudio
 O **Áudio original** vem desligado. Aumente o volume para ouvir a transmissão quando ela tiver uma faixa de áudio. Para ouvir o áudio original em uma live que usa segmentos, escolha a resolução automática.
 
 ## Catálogo
+
+O aplicativo consulta o [catálogo na branch `main`](catalog.json) ao abrir e depois a cada cinco minutos. Ele guarda a última versão válida em cache e usa o catálogo do instalador se ainda não tiver uma cópia local. Uma publicação inválida ou uma falha de conexão mantém a versão anterior. Esse recurso requer uma versão do aplicativo com suporte ao catálogo online.
+
+Para atualizar o catálogo, edite `catalog.json` e publique as mudanças na branch `main`.
+
+- Para **adicionar** uma live, crie uma entrada com um `id` único, `name`, `category` e `url` HTTPS. Use uma entrada existente como modelo.
+- Para **trocar** uma transmissão, preserve o `id` e atualize a `url`. Favoritos e playlists continuam vinculados ao mesmo ID. O link novo é usado na próxima vez que a live for aberta.
+- Para **desativar** uma live, adicione `"enabled": false`. Ela sai do catálogo e das listas exibidas, mas suas referências salvas permanecem. Para reativá-la, remova `enabled` ou use `"enabled": true`.
+- Para **adicionar ou trocar uma capa**, publique um arquivo JPG ou PNG em `Assets/` e indique o caminho no campo `cover`, por exemplo `Assets/camera-cidade.jpg`. Use um nome de arquivo novo ao trocar uma imagem já incluída em um instalador.
 
 ![Catálogo do Natural Life Wallpaper com busca, filtros e categorias, sobre o wallpaper Esquilos e pássaros](docs/screenshots/catalogo.png)
 

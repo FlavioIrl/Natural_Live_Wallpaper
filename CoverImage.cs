@@ -17,19 +17,24 @@ internal static class CoverImage
             if (!File.Exists(path)) return null;
 
             using var file = File.OpenRead(path);
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.StreamSource = file;
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = decodeWidth;
-            image.EndInit();
-            image.Freeze();
-            return image;
+            return Decode(file, decodeWidth);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
                                    or FormatException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    public static BitmapImage Decode(Stream stream, int decodeWidth)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.StreamSource = stream;
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = decodeWidth;
+        image.EndInit();
+        image.Freeze();
+        return image;
     }
 }

@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,6 +12,9 @@ public partial class MainWindow
     private readonly HashSet<FrameworkElement> _coverCards = [];
     private readonly HashSet<CatalogItem> _missingCovers = [];
     private readonly HashSet<CatalogItem> _loadedCovers = [];
+    private readonly HashSet<CatalogItem> _loadingOnlineCovers = [];
+    private readonly Dictionary<CatalogItem, DateTimeOffset> _coverRetryAfter = [];
+    private HashSet<CatalogItem> _visibleCoverItems = [];
     private DispatcherOperation? _coverRefresh;
 
     private void InitializeCoverLoading()
@@ -49,8 +54,9 @@ public partial class MainWindow
                 needed.Add(item);
         }
 
-        var selected = HeroPhoto.IsVisible ? CatalogList.SelectedItem as CatalogItem : null;
+        var selected = HeroPhoto.IsVisible ? DetailsItem : null;
         if (selected is not null) needed.Add(selected);
+        _visibleCoverItems = needed;
 
         // A live can appear in several rows. Retain one image while any of its cards needs it.
         foreach (var item in _loadedCovers.Where(item => !needed.Contains(item)).ToArray())
@@ -61,10 +67,12 @@ public partial class MainWindow
 
         foreach (var item in needed)
         {
-            if (_loadedCovers.Contains(item) || _missingCovers.Contains(item)) continue;
+            if (_loadedCovers.Contains(item) || _missingCovers.Contains(item) || _loadingOnlineCovers.Contains(item)
+                || _coverRetryAfter.GetValueOrDefault(item) > DateTimeOffset.UtcNow) continue;
             item.CoverSource = CoverImage.Load(item.Cover, CoverImage.LiveCoverWidth);
-            if (item.CoverSource is null) _missingCovers.Add(item);
-            else _loadedCovers.Add(item);
+            if (item.CoverSource is not null) _loadedCovers.Add(item);
+            else if (CatalogSource.CoverUri(item.Cover) is { } url) _ = LoadOnlineCoverAsync(item, url);
+            else _missingCovers.Add(item);
         }
 
         var preview = selected?.CoverSource;
@@ -72,6 +80,29 @@ public partial class MainWindow
             HeroPhoto.Background = selected is null ? null : CatalogScenery.Background;
         else if (HeroPhoto.Background is not ImageBrush brush || !ReferenceEquals(brush.ImageSource, preview))
             HeroPhoto.Background = new ImageBrush(preview) { Stretch = Stretch.UniformToFill };
+    }
+
+    private async Task LoadOnlineCoverAsync(CatalogItem item, Uri url)
+    {
+        _loadingOnlineCovers.Add(item);
+        var token = _weatherLifetime.Token;
+        try
+        {
+            byte[] bytes = await _catalogClient.GetByteArrayAsync(url, token);
+            if (token.IsCancellationRequested || !_visibleCoverItems.Contains(item)) return;
+            using var stream = new MemoryStream(bytes, writable: false);
+            item.CoverSource = CoverImage.Decode(stream, CoverImage.LiveCoverWidth);
+            _coverRetryAfter.Remove(item);
+            _loadedCovers.Add(item);
+            QueueCoverRefresh();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException
+            or NotSupportedException or FormatException or ArgumentException)
+        {
+            _coverRetryAfter[item] = DateTimeOffset.UtcNow.AddMinutes(5);
+        }
+        finally { _loadingOnlineCovers.Remove(item); }
     }
 
     private bool CardIsInViewport(FrameworkElement card)

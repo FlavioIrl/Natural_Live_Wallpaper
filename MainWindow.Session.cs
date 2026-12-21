@@ -77,7 +77,8 @@ public partial class MainWindow
         WallpaperInfoCheckBox.Checked += SessionOptionChanged;
         WallpaperInfoCheckBox.Unchecked += SessionOptionChanged;
         StabilizeCheckBox.Click += RestartVideo;
-        AutoPause.Click += PerformanceChanged;
+        AutoPause.Checked += PerformanceChanged;
+        AutoPause.Unchecked += PerformanceChanged;
         FpsCombo.SelectionChanged += PerformanceChanged;
         _clock.Start();
     }

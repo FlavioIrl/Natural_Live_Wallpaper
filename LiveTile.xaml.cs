@@ -8,8 +8,11 @@ namespace NaturalLifeWallpaper;
 public partial class LiveTile : System.Windows.Controls.UserControl
 {
     private readonly DispatcherTimer _delay = new() { Interval = TimeSpan.FromMilliseconds(600) };
-    public event EventHandler? Expanded, Collapsed, FavoriteRequested, SaveRequested, ApplyRequested;
+    public event EventHandler? Expanded, Collapsed, FavoriteRequested, SaveRequested, ApplyRequested, PlaylistRequested;
+    public event EventHandler? SelectionRequested;
     private bool _expanded;
+    private bool _playlistSelected;
+    internal bool CanExpand { get; set; } = true;
     internal bool IsPinned { get; private set; }
     private const double ExpandedWidth = 276;
 
@@ -25,7 +28,7 @@ public partial class LiveTile : System.Windows.Controls.UserControl
         {
             if (_expanded) return;
             Animate(Frame, OpacityProperty, .92);
-            _delay.Start();
+            if (CanExpand) _delay.Start();
         };
         MouseLeave += (_, _) => CheckPointer();
         Frame.MouseLeave += (_, _) => CheckPointer();
@@ -40,10 +43,18 @@ public partial class LiveTile : System.Windows.Controls.UserControl
         _delay.Stop();
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
-            if (IsPinned || IsMouseOver || Frame.IsMouseOver) return;
+            if (IsPinned || _playlistSelected || IsMouseOver || Frame.IsMouseOver) return;
             if (_expanded) Collapse();
             else Animate(Frame, OpacityProperty, .78);
         }));
+    }
+
+    internal void SetPlaylistSelected(bool selected)
+    {
+        if (_playlistSelected == selected) return;
+        _playlistSelected = selected;
+        Frame.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, selected ? "Accent" : "Line");
+        Animate(Frame, OpacityProperty, selected || IsMouseOver || Frame.IsMouseOver ? .92 : .78);
     }
 
     internal void ShowOverlay(System.Windows.Controls.Canvas layer)
@@ -65,17 +76,19 @@ public partial class LiveTile : System.Windows.Controls.UserControl
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
-        IsPinned = true;
-        Expand();
+        IsPinned = CanExpand;
+        SelectionRequested?.Invoke(this, EventArgs.Empty);
+        if (CanExpand) Expand();
     }
     private void Favorite_Click(object sender, RoutedEventArgs e) => FavoriteRequested?.Invoke(this, EventArgs.Empty);
     private void Save_Click(object sender, RoutedEventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);
     private void Apply_Click(object sender, RoutedEventArgs e) => ApplyRequested?.Invoke(this, EventArgs.Empty);
+    private void Playlist_Click(object sender, RoutedEventArgs e) => PlaylistRequested?.Invoke(this, EventArgs.Empty);
 
     private void Expand()
     {
         _delay.Stop();
-        if (_expanded) return;
+        if (!CanExpand || _expanded) return;
         _expanded = true;
         Expanded?.Invoke(this, EventArgs.Empty);
         if (!_expanded) return;

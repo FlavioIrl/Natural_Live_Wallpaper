@@ -39,6 +39,7 @@ public partial class MainWindow
         var pause = Item("Pausar live", ToggleTrayPause);
         var stop = Item("Remover wallpaper", StopWallpaper);
         var next = Item("Próxima favorita", PlayNextFavoriteFromTray);
+        var nextPlaylist = Item("Próxima live da playlist", () => AdvanceHomePlaylist());
         var quality = new Forms.ToolStripMenuItem("Opções de qualidade") { Padding = itemPadding };
         var choices = QualityCombo.Items.Cast<System.Windows.Controls.ComboBoxItem>()
             .Select(option => (Quality: (VideoQuality)option.Tag,
@@ -53,20 +54,26 @@ public partial class MainWindow
             qualityMenu.BackColor = menu.BackColor;
             qualityMenu.Font = menuFont;
         }
+        var updates = Item("Verificar atualizações", () =>
+        {
+            RestoreFromTray();
+            _ = CheckForUpdatesAsync(manual: true);
+        });
         var exit = Item("Sair", () =>
         {
             _exitRequested = true;
             Close();
         });
 
-        menu.Items.AddRange([open, new Forms.ToolStripSeparator(), pause, stop, next, quality,
-            new Forms.ToolStripSeparator(), exit]);
+        menu.Items.AddRange([open, new Forms.ToolStripSeparator(), pause, stop, nextPlaylist, next, quality,
+            new Forms.ToolStripSeparator(), updates, exit]);
         menu.Opening += (_, _) =>
         {
             pause.Enabled = _wallpaper is not null;
             pause.Text = _wallpaper?.IsManuallyPaused == true ? "Retomar live" : "Pausar live";
             stop.Enabled = StopButton.IsEnabled;
             next.Enabled = FindNextFavorite() is not null;
+            nextPlaylist.Enabled = _playingHomePlaylist is not null;
             var activeQuality = _wallpaperSelection?.Quality ?? SelectedVideoQuality;
             foreach (var choice in choices) choice.Menu.Checked = choice.Quality == activeQuality;
         };
