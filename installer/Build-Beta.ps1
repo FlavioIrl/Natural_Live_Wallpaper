@@ -1,4 +1,4 @@
-﻿param([string]$Compiler, [string]$LocalNotices)
+﻿param([string]$Compiler, [string]$LocalNotices, [switch]$Windows11Only)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 if (!$Compiler) {
@@ -51,7 +51,9 @@ foreach ($entry in @{
         Invoke-WebRequest -UseBasicParsing $entry.Value -OutFile (Join-Path $notices $entry.Key)
     }
 }
-& $Compiler /Q "/DPayload=$payload" "/DBetaVersion=$version" /DMinimumWindows=10.0.19045 /DWindowsTarget=win10 /DWindows10Only (Join-Path $PSScriptRoot 'Beta.iss')
-if ($LASTEXITCODE) { throw 'Falha no instalador Windows 10.' }
+if (!$Windows11Only) {
+    & $Compiler /Q "/DPayload=$payload" "/DBetaVersion=$version" /DMinimumWindows=10.0.19045 /DWindowsTarget=win10 /DWindows10Only (Join-Path $PSScriptRoot 'Beta.iss')
+    if ($LASTEXITCODE) { throw 'Falha no instalador Windows 10.' }
+}
 & $Compiler /Q "/DPayload=$payload" "/DBetaVersion=$version" /DMinimumWindows=10.0.22000 /DWindowsTarget=win11 (Join-Path $PSScriptRoot 'Beta.iss')
 if ($LASTEXITCODE) { throw 'Falha ao compilar o instalador.' }

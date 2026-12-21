@@ -254,6 +254,13 @@ public partial class MainWindow : Window
             UpdateManualWallpaper(videoResolution);
         VideoResolutionText.Text = ReferenceEquals(observedSession, _wallpaper) ? videoResolution ?? "" : "";
         VideoResolutionText.ToolTip = _wallpaper?.PerformanceSummary;
+        PerformanceReadout.Text = _wallpaper switch
+        {
+            null => "Aplique um wallpaper para acompanhar o desempenho.",
+            { IsSuspended: true } => "Reprodução pausada",
+            { PerformanceSummary: { } summary } => summary,
+            _ => "Aguardando dados da transmissão…"
+        };
         UpdatePlaybackAppearance();
         UpdatePlaylist();
         if (_items.Count == 0 || _weatherLoading || DateTimeOffset.UtcNow < _nextWeatherRefresh)
@@ -472,6 +479,7 @@ public partial class MainWindow : Window
         if (_wallpaperItem is { } previous && !previous.CanRetry)
             previous.SetAvailability(_wallpaperReady ? "Última reprodução confirmada" : "Ainda não testada");
 
+        replacement.SetPerformance(SelectedFps, AutoPause.IsChecked == true);
         _wallpaper = replacement;
         _wallpaperItem = item;
         SelectAmbient(item);
@@ -517,6 +525,7 @@ public partial class MainWindow : Window
     private void OpenYouTubeSettings_Click(object sender, RoutedEventArgs e)
     {
         SettingsNav.IsChecked = true;
+        SettingsTabs.SelectedIndex = 2;
         FirefoxSessionCheckBox.BringIntoView();
         FirefoxSessionCheckBox.Focus();
     }
@@ -748,6 +757,12 @@ public partial class MainWindow : Window
             _retryAfter[next] = now.AddMinutes(2);
             StatusText.Text = $"{PlaylistName(playlist)} · procurando outra câmera";
         }
+    }
+
+    private void OpenQuality_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsNav.IsChecked = true;
+        SettingsTabs.SelectedIndex = 1;
     }
 
     private void ResetButton_Click(object sender, RoutedEventArgs e)

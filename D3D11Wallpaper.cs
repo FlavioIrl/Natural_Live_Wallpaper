@@ -34,8 +34,10 @@ internal sealed class D3D11Wallpaper : IDisposable
             D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport,
                 null!, out _device, out _, out _context).CheckError();
             _factory = CreateDXGIFactory1<IDXGIFactory2>();
-            _vertexShader = _device.CreateVertexShader(Compiler.Compile(Shader, "Vertex", "Wallpaper", "vs_5_0").Span);
-            _pixelShader = _device.CreatePixelShader(Compiler.Compile(Shader, "Pixel", "Wallpaper", "ps_5_0").Span);
+            // D3D11 can expose a feature-level 10 device without Shader Model 5 support.
+            string model = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "5_0" : "4_0";
+            _vertexShader = _device.CreateVertexShader(Compiler.Compile(Shader, "Vertex", "Wallpaper", $"vs_{model}").Span);
+            _pixelShader = _device.CreatePixelShader(Compiler.Compile(Shader, "Pixel", "Wallpaper", $"ps_{model}").Span);
             _sampler = _device.CreateSamplerState(SamplerDescription.LinearClamp);
             _constants = _device.CreateBuffer(64, BindFlags.ConstantBuffer);
         }
@@ -105,6 +107,30 @@ internal sealed class D3D11Wallpaper : IDisposable
         }
     }
 
+    // Read back once at suspension. The staging texture never enters the render loop.
+    public Bitmap? CaptureFrame(FrameColor color)
+    {
+        if (_frame is null) return null;
+        var description = Texture(_frameSize, BindFlags.None);
+        description.Usage = ResourceUsage.Staging;
+        description.CPUAccessFlags = CpuAccessFlags.Read;
+        using var staging = _device.CreateTexture2D(description);
+        _context.CopyResource(staging, _frame);
+        var data = _context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+        try
+        {
+            using var source = new Bitmap(_frameSize.Width, _frameSize.Height, (int)data.RowPitch,
+                System.Drawing.Imaging.PixelFormat.Format32bppRgb, data.DataPointer);
+            var snapshot = (Bitmap)source.Clone();
+            var bits = snapshot.LockBits(new Rectangle(Point.Empty, snapshot.Size),
+                ImageLockMode.ReadWrite, snapshot.PixelFormat);
+            try { color.Apply(bits.Scan0, bits.Stride, snapshot.Height); }
+            finally { snapshot.UnlockBits(bits); }
+            return snapshot;
+        }
+        finally { _context.Unmap(staging, 0); }
+    }
+
     private static Texture2DDescription Texture(Size size, BindFlags bind) =>
         new(PixelFormat, (uint)size.Width, (uint)size.Height, 1, 1, bind);
 
@@ -166,6 +192,7 @@ internal sealed class D3D11Wallpaper : IDisposable
             _swapChain = factory.CreateSwapChainForComposition(device, description);
             try
             {
+                window.BeginComposition();
                 _composition = DComp.DCompositionCreateDevice<IDCompositionDevice>(null!);
                 _composition.CreateTargetForHwnd(window.Handle, true, out _compositionTarget).CheckError();
                 _composition.CreateVisual(out _visual).CheckError();

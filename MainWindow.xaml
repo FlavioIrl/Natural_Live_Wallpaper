@@ -257,42 +257,7 @@
                             <TextBlock x:Name="ApplyLabel" Text="Aplicar wallpaper"/>
                         </Button>
                     </DockPanel>
-                    <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
-                    <DockPanel Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Width="36" Height="32" Padding="0" Click="ResetButton_Click"
-                                Content="&#xE777;" FontFamily="Segoe MDL2 Assets" ToolTip="Restaurar ajustes de imagem" AutomationProperties.Name="Restaurar ajustes de imagem"/>
-                        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Ajustes de imagem"/>
-                    </DockPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="75"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="30"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="26"/>
-                            <RowDefinition Height="26"/>
-                            <RowDefinition Height="26"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="Brilho" VerticalAlignment="Center"/>
-                        <Slider x:Name="BrightnessSlider" Grid.Column="1" Value="0"
-                                AutomationProperties.Name="Brilho" ValueChanged="ImageAdjustment_Changed"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=BrightnessSlider}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="Contraste" VerticalAlignment="Center"/>
-                        <Slider x:Name="ContrastSlider" Grid.Row="1" Grid.Column="1" Value="5"
-                                AutomationProperties.Name="Contraste" ValueChanged="ImageAdjustment_Changed"/>
-                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=ContrastSlider}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="2" Text="Saturação" VerticalAlignment="Center"/>
-                        <Slider x:Name="SaturationSlider" Grid.Row="2" Grid.Column="1" Value="5"
-                                AutomationProperties.Name="Saturação" ValueChanged="ImageAdjustment_Changed"/>
-                        <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Value, ElementName=SaturationSlider}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-                    <CheckBox x:Name="WallpaperInfoCheckBox" Content="Local, hora e clima no wallpaper"
-                              Foreground="{StaticResource Muted}" Margin="0,9,0,0" IsChecked="True"
-                              Checked="WallpaperInfo_Changed" Unchecked="WallpaperInfo_Changed"/>
+                    <Button Margin="0,12,0,0" Click="OpenQuality_Click" Content="Qualidade e imagem"/>
                 </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -386,58 +351,209 @@
             </Grid>
         </Grid>
 
-        <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Grid.Column="1"
-                      Margin="28,7,28,14" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-            <StackPanel MaxWidth="680" HorizontalAlignment="Left">
-                <TextBlock Text="Configurações" FontSize="36" FontWeight="SemiBold" Margin="0,0,0,18"/>
-                <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
-                    <StackPanel>
-                        <DockPanel>
-                            <TextBlock Text="Áudio" FontSize="20" FontWeight="SemiBold"/>
-                        </DockPanel>
-                        <TextBlock x:Name="AmbientTitle" Foreground="{StaticResource Accent}" Margin="0,10,0,4"/>
-                        <TextBlock Text="Cada live tem sua própria mistura. Os ajustes ficam salvos automaticamente." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
-                        <StackPanel x:Name="OriginalPanel" Margin="0,16,0,0">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Width="50" TextAlignment="Right"
-                                           Text="{Binding Value, ElementName=OriginalVolume, StringFormat={}{0:0}%}"/>
-                                <TextBlock Text="Áudio original" FontWeight="SemiBold" Width="148"/>
-                                <Slider x:Name="OriginalVolume" Minimum="0" Maximum="100" Value="0"
-                                        IsMoveToPointEnabled="True" AutomationProperties.Name="Áudio original da live"/>
-                            </DockPanel>
-                            <TextBlock x:Name="OriginalStatus" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                            <Border Height="1" Background="{StaticResource Line}" Margin="0,14"/>
+        <DockPanel x:Name="SettingsPage" Grid.Row="1" Grid.Column="1" Margin="28,7,18,14" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,12,16">
+                <TextBlock DockPanel.Dock="Right" Text="Salvamento automático" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="13"/>
+                <TextBlock Text="Configurações" FontSize="32" FontWeight="SemiBold"/>
+            </DockPanel>
+            <TabControl x:Name="SettingsTabs" Background="Transparent" BorderThickness="0" Padding="0">
+                <TabControl.ItemContainerStyle>
+                    <Style TargetType="TabItem">
+                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="TabItem">
+                                    <Border x:Name="Tab" Background="{StaticResource InputBrush}" Padding="19,11" CornerRadius="8,8,0,0"
+                                            BorderThickness="0,0,0,3" BorderBrush="Transparent" Margin="0,0,6,16">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="{TemplateBinding Tag}" Margin="0,0,9,0" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                                            <TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold" FontSize="15" Foreground="{TemplateBinding Foreground}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#35464B"/></Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                            <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            <Setter TargetName="Tab" Property="Background" Value="#213D36"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.ItemContainerStyle>
+                <TabItem Header="Personalização" Tag="&#xE790;">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,12,8">
+                            <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Papel de parede" FontSize="20" FontWeight="SemiBold"/>
+                                <CheckBox x:Name="WallpaperInfoCheckBox" Content="Local, hora e clima no wallpaper"
+                                          Foreground="{StaticResource Muted}" Margin="0,9,0,0" IsChecked="True"
+                                          Checked="WallpaperInfo_Changed" Unchecked="WallpaperInfo_Changed"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="Áudio" FontSize="20" FontWeight="SemiBold"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="AmbientTitle" Foreground="{StaticResource Accent}" Margin="0,10,0,4"/>
+                                    <CheckBox x:Name="SharedAudio" Foreground="{StaticResource TextBrush}" Content="Usar os mesmos volumes em todas as lives" Margin="0,8,0,4"/>
+                                    <TextBlock Text="Ao compartilhar, os volumes atuais valem para todas as lives. Desative para recuperar os ajustes individuais." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"/>
+                                    <StackPanel x:Name="OriginalPanel" Margin="0,16,0,0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Width="50" TextAlignment="Right"
+                                                       Text="{Binding Value, ElementName=OriginalVolume, StringFormat={}{0:0}%}"/>
+                                            <TextBlock Text="Áudio original" FontWeight="SemiBold" Width="148"/>
+                                            <Slider x:Name="OriginalVolume" Minimum="0" Maximum="100" Value="0"
+                                                    IsMoveToPointEnabled="True" AutomationProperties.Name="Áudio original da live"/>
+                                        </DockPanel>
+                                        <TextBlock x:Name="OriginalStatus" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        <Border Height="1" Background="{StaticResource Line}" Margin="0,14"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="AmbientEnabled" Foreground="{StaticResource TextBrush}" Content="Sons ambientes" Margin="0,6,0,0"/>
+                                    <StackPanel x:Name="AmbientRows" Margin="0,8"/>
+                                    <Button x:Name="AmbientReset" Content="Restaurar sons desta live" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="AmbientError" TextWrapping="Wrap" Foreground="#FFE5AC"/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                        <CheckBox x:Name="AmbientEnabled" Content="Sons ambientes" Margin="0,6,0,0"/>
-                        <StackPanel x:Name="AmbientRows" Margin="0,8"/>
-                        <Button x:Name="AmbientReset" Content="Restaurar sons desta live" HorizontalAlignment="Left"/>
-                        <TextBlock x:Name="AmbientError" TextWrapping="Wrap" Foreground="#FFE5AC"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
-                    <StackPanel>
-                        <TextBlock Text="Imagem" FontSize="20" FontWeight="SemiBold"/>
-                    <CheckBox x:Name="SmoothEdgesCheckBox" Content="Suavizar bordas ao ampliar" IsChecked="True"
-                              Foreground="{StaticResource Muted}" Margin="0,10,0,0"
-                              ToolTip="Suaviza levemente os contornos do vídeo ampliado com Direct3D 11."/>
-                    <CheckBox x:Name="StabilizeCheckBox" Content="Estabilização experimental"
-                              Foreground="{StaticResource Muted}" Margin="0,12,0,0"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Panel}" Padding="20">
-                    <StackPanel>
-                        <TextBlock Text="Reprodução do YouTube" FontSize="20" FontWeight="SemiBold"/>
-                        <CheckBox x:Name="FirefoxSessionCheckBox" Content="Usar minha sessão do Firefox"
-                                  Margin="0,16,0,0"/>
-                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
-                                   Text="Se o YouTube pedir verificação e a live parar de abrir no app, entre no YouTube pelo Firefox e ative esta opção. Depois, tente aplicar o wallpaper novamente."/>
-                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
-                                   Text="O app usa o login que já está no Firefox. Você não precisa digitar sua senha aqui."/>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Qualidade" Tag="&#xE7F4;">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,12,8">
+                            <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Restaurar padrões" Click="ResetVideo_Click"/>
+                                        <TextBlock Text="Vídeo e desempenho" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,14,0,0">
+                                        <ComboBox x:Name="ProfileCombo" SelectedValuePath="Tag" DockPanel.Dock="Right"
+                                                  Width="212" Height="38" Margin="18,0,0,0" AutomationProperties.Name="Perfil de desempenho">
+                                            <ComboBoxItem Content="Econômico" Tag="Eco"/>
+                                            <ComboBoxItem Content="Equilibrado" Tag="Balanced"/>
+                                            <ComboBoxItem Content="Qualidade" Tag="Quality"/>
+                                            <ComboBoxItem Content="Personalizado" Tag="Custom"/>
+                                        </ComboBox>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Perfil de desempenho" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="ProfileHint" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,0"/>
+                                    <DockPanel Margin="0,14,0,0">
+                                        <ComboBox x:Name="QualityCombo" SelectedIndex="0" SelectedValuePath="Tag" DockPanel.Dock="Right"
+                                                  Width="212" Height="38" Margin="18,0,0,0" AutomationProperties.Name="Resolução preferencial">
+                                            <ComboBoxItem Content="Automática" Tag="{x:Static local:VideoQuality.Performance}"/>
+                                            <ComboBoxItem Content="480p · Econômica" Tag="{x:Static local:VideoQuality.Low}"/>
+                                            <ComboBoxItem Content="720p · HD" Tag="{x:Static local:VideoQuality.Hd}"/>
+                                            <ComboBoxItem Content="1080p · Full HD" Tag="{x:Static local:VideoQuality.FullHd}"/>
+                                            <ComboBoxItem Content="1440p · QHD" Tag="{x:Static local:VideoQuality.QuadHd}"/>
+                                            <ComboBoxItem Content="Modo 4K" Tag="{x:Static local:VideoQuality.High}"/>
+                                        </ComboBox>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Resolução preferencial" FontWeight="SemiBold"/>
+                                            <TextBlock Text="O YouTube usa a melhor opção disponível até o limite escolhido. O modo automático considera a memória do PC." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock x:Name="SegmentHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,0" Foreground="#FFE5AC"
+                                               Text="Em 1440p e 4K, o YouTube pode usar segmentos com cerca de 10 minutos de atraso e sem áudio original. Se não houver segmentos, o app tenta a transmissão comum."/>
+                                    <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,0"/>
+                                    <DockPanel Margin="0,14,0,0">
+                                        <ComboBox x:Name="FpsCombo" SelectedIndex="0" SelectedValuePath="Tag" DockPanel.Dock="Right"
+                                                  Width="212" Height="38" Margin="18,0,0,0" AutomationProperties.Name="Limite de quadros">
+                                            <ComboBoxItem Content="Original da live" Tag="0"/>
+                                            <ComboBoxItem Content="60 FPS" Tag="60"/>
+                                            <ComboBoxItem Content="30 FPS" Tag="30"/>
+                                            <ComboBoxItem Content="24 FPS" Tag="24"/>
+                                            <ComboBoxItem Content="20 FPS" Tag="20"/>
+                                            <ComboBoxItem Content="15 FPS" Tag="15"/>
+                                            <ComboBoxItem Content="10 FPS" Tag="10"/>
+                                        </ComboBox>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Limite de quadros" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Reduza para poupar recursos. A taxa real depende da transmissão e da placa de vídeo." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,14"/>
+                                    <CheckBox x:Name="AutoPause" Foreground="{StaticResource TextBrush}" Content="Pausar quando a área de trabalho estiver coberta" IsChecked="True"/>
+                                    <TextBlock Text="Libera o player e mantém a última imagem até a live voltar." Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <Border Background="#50101417" CornerRadius="8" Padding="12,9" Margin="0,14,0,0">
+                                        <TextBlock x:Name="PerformanceReadout" Foreground="{StaticResource Accent}" TextWrapping="Wrap"
+                                                   FontSize="13" Text="Aplique um wallpaper para acompanhar o desempenho."/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Panel}" Padding="20" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Processamento de imagem" FontSize="20" FontWeight="SemiBold"/>
+                                    <CheckBox x:Name="SmoothEdgesCheckBox" Content="Suavizar bordas ao ampliar" IsChecked="True"
+                                              Foreground="{StaticResource Muted}" Margin="0,10,0,0"
+                                              ToolTip="Suaviza levemente os contornos do vídeo ampliado com Direct3D 11."/>
+                                    <CheckBox x:Name="StabilizeCheckBox" Content="Estabilização experimental"
+                                              Foreground="{StaticResource Muted}" Margin="0,12,0,0"/>
+                                    <TextBlock Text="A estabilização pode aumentar o uso de CPU. Alterar a resolução ou a estabilização reconecta a live." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,6,0,0"/>
+                                <Border Height="1" Background="{StaticResource Line}" Margin="0,12"/>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Width="36" Height="32" Padding="0" Click="ResetButton_Click"
+                                            Content="&#xE777;" FontFamily="Segoe MDL2 Assets" ToolTip="Restaurar ajustes de imagem" AutomationProperties.Name="Restaurar ajustes de imagem"/>
+                                    <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Text="Ajustes de imagem"/>
+                                </DockPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="75"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="30"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="26"/>
+                                        <RowDefinition Height="26"/>
+                                        <RowDefinition Height="26"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Brilho" VerticalAlignment="Center"/>
+                                    <Slider x:Name="BrightnessSlider" Grid.Column="1" Value="0"
+                                            AutomationProperties.Name="Brilho" ValueChanged="ImageAdjustment_Changed"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=BrightnessSlider}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="1" Text="Contraste" VerticalAlignment="Center"/>
+                                    <Slider x:Name="ContrastSlider" Grid.Row="1" Grid.Column="1" Value="5"
+                                            AutomationProperties.Name="Contraste" ValueChanged="ImageAdjustment_Changed"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=ContrastSlider}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Row="2" Text="Saturação" VerticalAlignment="Center"/>
+                                    <Slider x:Name="SaturationSlider" Grid.Row="2" Grid.Column="1" Value="5"
+                                            AutomationProperties.Name="Saturação" ValueChanged="ImageAdjustment_Changed"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Value, ElementName=SaturationSlider}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Conexão" Tag="&#xE774;">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,12,8">
+                            <Border Style="{StaticResource Panel}" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="Reprodução do YouTube" FontSize="20" FontWeight="SemiBold"/>
+                                    <CheckBox x:Name="FirefoxSessionCheckBox" Foreground="{StaticResource TextBrush}" Content="Usar minha sessão do Firefox"
+                                              Margin="0,16,0,0"/>
+                                    <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Text="Se o YouTube pedir verificação e a live parar de abrir no app, entre no YouTube pelo Firefox e ative esta opção. Depois, tente aplicar o wallpaper novamente."/>
+                                    <TextBlock Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Text="O app usa o login que já está no Firefox. Você não precisa digitar sua senha aqui."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
 
         <Border x:Name="YouTubeConnectionNotice" Grid.Row="2" Grid.Column="1"
                 Style="{StaticResource Panel}" Margin="19,0,19,10" Padding="14,10" Visibility="Collapsed">
@@ -463,13 +579,7 @@
                 <StackPanel x:Name="QualityControls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock x:Name="VideoResolutionText" Foreground="{StaticResource Accent}"
                                VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <TextBlock Text="Qualidade" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <ComboBox x:Name="QualityCombo" SelectedIndex="0" Width="150" Height="32"
-                              AutomationProperties.Name="Qualidade do vídeo"
-                              ToolTip="Escolha um modo e clique em Aplicar wallpaper.">
-                        <ComboBoxItem Content="Desempenho"/>
-                        <ComboBoxItem Content="Modo 4K"/>
-                    </ComboBox>
+                    <Button Content="Qualidade" Click="OpenQuality_Click" Padding="12,4"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse x:Name="PlaybackLight" Width="8" Height="8" Fill="{StaticResource Muted}" Margin="0,0,8,0"/>

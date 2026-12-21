@@ -16,17 +16,33 @@ internal sealed class WallpaperForm : Form
     private readonly Bitmap? _cover;
     private readonly string _location;
     private bool _paused;
+    private Bitmap? _still;
+
+    // Shared by all monitors and owned by WallpaperSession.
+    public void SetStill(Bitmap? still)
+    {
+        _still = still;
+        Invalidate();
+    }
 
     public Screen Monitor { get; }
     public IntPtr DesktopHost => _desktopHost;
     internal bool UsesComposition { get; private set; }
     private IntPtr _insertAfter;
     private bool _softwareWallpaper;
+    private IntPtr _videoStyle;
+
+    internal void BeginComposition()
+    {
+        if (!_softwareWallpaper) return;
+        DesktopWindow.RestoreStyle(Handle, _videoStyle);
+        _softwareWallpaper = false;
+    }
 
     internal void EnableSoftwareWallpaper()
     {
         if (!UsesComposition || _softwareWallpaper) return;
-        DesktopWindow.EnableRedirectedPainting(Handle);
+        _videoStyle = DesktopWindow.EnableRedirectedPainting(Handle);
         _softwareWallpaper = true;
         Invalidate();
     }
@@ -171,16 +187,6 @@ internal sealed class WallpaperForm : Form
         if (_paused == paused) return;
         _paused = paused;
         if (paused) ShowVideoSurface(false);
-        if (UsesComposition)
-        {
-            // Keep the desktop clear while the wallpaper is paused.
-            if (paused) Hide();
-            else
-            {
-                Show();
-                DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds, _insertAfter);
-            }
-        }
         Invalidate();
     }
 
@@ -188,18 +194,27 @@ internal sealed class WallpaperForm : Form
     {
         _desktopHost = DesktopWindow.Attach(Handle, Monitor.Bounds, out _insertAfter);
         UsesComposition = _insertAfter != IntPtr.Zero;
+        // The raised desktop also needs redirected GDI painting before the first
+        // DirectComposition presentation and while the video device is released.
+        EnableSoftwareWallpaper();
         Show();
         DesktopWindow.PositionChild(Handle, _desktopHost, Monitor.Bounds, _insertAfter);
+        Refresh();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         Bitmap? frame = Frame;
-        if (IsCovered || _videoSurface?.Visible == true || ClientSize.Width == 0 || ClientSize.Height == 0)
+        if ((IsCovered && _still is null) || _videoSurface?.Visible == true || ClientSize.Width == 0 || ClientSize.Height == 0)
             return;
 
         if (frame is null || _paused)
         {
+            if (_still is not null)
+            {
+                e.Graphics.DrawImage(_still, FillBounds(_still.Size));
+                return;
+            }
             if (_cover is not null)
                 e.Graphics.DrawImage(_cover, FillBounds(_cover.Size));
             else
@@ -339,7 +354,15 @@ internal sealed class WallpaperForm : Form
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetLayeredWindowAttributes(IntPtr window, uint colorKey, byte opacity, uint flags);
 
-        internal static void EnableRedirectedPainting(IntPtr window)
+        internal static void RestoreStyle(IntPtr window, IntPtr style)
+        {
+            Marshal.SetLastPInvokeError(0);
+            if (SetWindowLongPtr(window, ExtendedStyleIndex, style) == IntPtr.Zero &&
+                Marshal.GetLastPInvokeError() != 0)
+                throw new InvalidOperationException("Não foi possível restaurar a saída de vídeo.");
+        }
+
+        internal static IntPtr EnableRedirectedPainting(IntPtr window)
         {
             const long layered = 0x00080000;
             const long transparent = 0x00000020;
@@ -355,6 +378,7 @@ internal sealed class WallpaperForm : Form
                 throw new InvalidOperationException("Não foi possível configurar a saída por software.");
             if (!SetLayeredWindowAttributes(window, 0, 255, useOpacity))
                 throw new InvalidOperationException($"Não foi possível ativar a saída por software (Win32 {Marshal.GetLastPInvokeError()}).");
+            return current;
         }
 
         public static IntPtr Attach(IntPtr window, Rectangle bounds, out IntPtr insertAfter)

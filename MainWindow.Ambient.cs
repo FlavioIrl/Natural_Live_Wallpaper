@@ -10,8 +10,12 @@ public partial class MainWindow
 {
     private sealed record AmbientSettings(bool Enabled, Dictionary<string,int[]> Mixes)
     {
+        public bool Shared { get; init; }
         public Dictionary<string,int> OriginalVolumes { get; init; } = new();
     }
+    private const string SharedKey = "$shared";
+    private string MixKey(CatalogItem item) => _ambient.Shared ? SharedKey : item.Id;
+
     private readonly AmbientAudio _audio = new();
     private readonly DispatcherTimer _audioSave = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly List<Slider> _channels = [];
@@ -66,18 +70,33 @@ public partial class MainWindow
         { AmbientError.Text = "Não foi possível ler os ajustes de som."; }
 
         AmbientEnabled.IsChecked = _ambient.Enabled;
+        SharedAudio.IsChecked = _ambient.Shared;
+        SharedAudio.Click += (_, _) =>
+        {
+            if (_wallpaperItem is not { } item) return;
+            _ambient = _ambient with { Shared = SharedAudio.IsChecked == true };
+            if (_ambient.Shared)
+            {
+                _ambient.Mixes[SharedKey] = _channels.Select(slider => (int)slider.Value).ToArray();
+                _ambient.OriginalVolumes[SharedKey] = (int)OriginalVolume.Value;
+            }
+            SelectAmbient(item);
+            ScheduleAmbientSave();
+            UpdateAmbient(_wallpaper?.GetVideoResolution() != null);
+        };
         OriginalVolume.ValueChanged += (_, _) =>
         {
             if (_loadingMix || _wallpaperItem is not { } item) return;
-            _ambient.OriginalVolumes[item.Id] = (int)OriginalVolume.Value;
+            _ambient.OriginalVolumes[MixKey(item)] = (int)OriginalVolume.Value;
             ScheduleAmbientSave();
             ApplyOriginalVolume();
         };
         _audioSave.Tick += (_, _) => FlushAmbient();
+        var rows = new List<DockPanel>();
         foreach (var label in new[] { "Chuva", "Vento", "Ondas", "Pássaros", "Trânsito distante", "Trilhos de trem", "Fogueira", "Cafeteria", "Trovão",
             "Grilos", "Riacho", "Corujas", "Chuva na janela", "Nevasca", "Folhas ao vento", "Máquina de café", "Máquinas industriais", "Trânsito próximo", "Lo-fi instrumental" })
         {
-            var row = new DockPanel { Margin = new Thickness(0,5,0,5) };
+            var row = new DockPanel { Margin = new Thickness(0,6,16,6) };
             var percent = new TextBlock { Width = 50, TextAlignment = TextAlignment.Right };
             DockPanel.SetDock(percent, Dock.Right);
             row.Children.Add(percent);
@@ -88,10 +107,25 @@ public partial class MainWindow
             percent.Text = "0%";
             _channels.Add(slider);
             row.Children.Add(slider);
-            // Preserve the stored channel order while grouping both traffic controls.
-            if (label == "Trânsito próximo") AmbientRows.Children.Insert(5, row);
-            else AmbientRows.Children.Add(row);
+            rows.Add(row);
         }
+
+        // Keep channel indices stable in ambient.json, independently of the visual order.
+        void Group(string title, params int[] indices)
+        {
+            AmbientRows.Children.Add(new TextBlock
+            {
+                Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 5),
+                Foreground = (System.Windows.Media.Brush)FindResource("TextBrush")
+            });
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+            foreach (int index in indices) grid.Children.Add(rows[index]);
+            AmbientRows.Children.Add(grid);
+        }
+        Group("Clima e água", 0, 12, 1, 13, 2, 10, 8, 14);
+        Group("Natureza", 3, 11, 9, 6);
+        Group("Cidade e música", 4, 17, 5, 16, 7, 15, 18);
+
         AmbientEnabled.Click += (_, _) =>
         {
             _audioFailed = false;
@@ -103,8 +137,9 @@ public partial class MainWindow
         AmbientReset.Click += (_, _) =>
         {
             if (_wallpaperItem is not { } item) return;
-            _ambient.Mixes.Remove(item.Id);
-            _ambient.OriginalVolumes.Remove(item.Id);
+            if (_ambient.Shared) _ambient.Mixes[SharedKey] = DefaultMix(item);
+            else _ambient.Mixes.Remove(item.Id);
+            _ambient.OriginalVolumes.Remove(MixKey(item));
             SelectAmbient(item);
             ScheduleAmbientSave();
             UpdateAmbient(_wallpaper?.GetVideoResolution() != null);
@@ -116,16 +151,18 @@ public partial class MainWindow
     {
         _audio.Dispose();
         _audioFailed = false;
+        SharedAudio.IsEnabled = item is not null;
+        AmbientReset.Content = _ambient.Shared ? "Usar sugestões desta live em todas" : "Restaurar sons desta live";
         AmbientTitle.Text = item?.Name ?? "Aplique um wallpaper para ajustar os sons.";
         OriginalPanel.Visibility = AmbientRows.Visibility = AmbientReset.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
         if (item == null) return;
-        var mix = _ambient.Mixes.GetValueOrDefault(item.Id);
+        var mix = _ambient.Mixes.GetValueOrDefault(MixKey(item));
         if (mix == null || mix.Length > _channels.Count)
             mix = DefaultMix(item);
         else if (mix.Length < _channels.Count)
             Array.Resize(ref mix, _channels.Count); // Existing mixes keep new channels muted.
         _loadingMix = true;
-        OriginalVolume.Value = Math.Clamp(_ambient.OriginalVolumes.GetValueOrDefault(item.Id), 0, 100);
+        OriginalVolume.Value = Math.Clamp(_ambient.OriginalVolumes.GetValueOrDefault(MixKey(item)), 0, 100);
         for (int i = 0; i < mix.Length; i++) _channels[i].Value = Math.Clamp(mix[i], 0, 100);
         _loadingMix = false;
         ApplyOriginalVolume();
@@ -147,7 +184,7 @@ public partial class MainWindow
     private void ChangeAmbient()
     {
         if (_loadingMix || _wallpaperItem is not { } item) return;
-        _ambient.Mixes[item.Id] = _channels.Select(s => (int)s.Value).ToArray();
+        _ambient.Mixes[MixKey(item)] = _channels.Select(s => (int)s.Value).ToArray();
         ScheduleAmbientSave();
         UpdateAmbient(_wallpaper?.GetVideoResolution() != null);
     }
