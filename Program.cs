@@ -32,8 +32,19 @@ public sealed class CatalogItem : System.ComponentModel.INotifyPropertyChanged
     [JsonPropertyName("cover")]
     public string? Cover { get; set; }
 
+    private System.Windows.Media.ImageSource? _coverSource;
+
     [JsonIgnore]
-    public System.Windows.Media.ImageSource? CoverSource { get; set; }
+    public System.Windows.Media.ImageSource? CoverSource
+    {
+        get => _coverSource;
+        internal set
+        {
+            if (ReferenceEquals(_coverSource, value)) return;
+            _coverSource = value;
+            PropertyChanged?.Invoke(this, new(nameof(CoverSource)));
+        }
+    }
 
     [JsonIgnore]
     public string DisplayMeta => $"{Category} · {Region}" + (Supports4K ? " · 4K" : "");

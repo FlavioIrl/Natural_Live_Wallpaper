@@ -120,7 +120,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             useFirefoxSession && YoutubeDvrStream.Supports(item.Url)) { IsManuallyPaused = startPaused };
         try
         {
-            if (item.CoverSource is System.Windows.Media.Imaging.BitmapSource source)
+            var source = item.CoverSource as System.Windows.Media.Imaging.BitmapSource
+                ?? CoverImage.Load(item.Cover, CoverImage.LiveCoverWidth);
+            if (source is not null)
             {
                 var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(source, System.Windows.Media.PixelFormats.Bgra32, null, 0);
                 session._cover = new Bitmap(converted.PixelWidth, converted.PixelHeight, PixelFormat.Format32bppArgb);

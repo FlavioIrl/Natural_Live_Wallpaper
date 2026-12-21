@@ -197,7 +197,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <local:LiveTile Loaded="LiveTile_Loaded" Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" SaveRequested="SaveLive_Click" ApplyRequested="ApplyTile_Click"/>
+                                                <local:LiveTile Loaded="LiveTile_Loaded" Unloaded="CoverCard_Unloaded" Expanded="LiveTile_Expanded" Collapsed="LiveTile_Collapsed" FavoriteRequested="FavoriteButton_Click" SaveRequested="SaveLive_Click" ApplyRequested="ApplyTile_Click"/>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -321,7 +321,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel>
-                                <Border Width="176" Height="99" CornerRadius="8">
+                                <Border Width="176" Height="99" CornerRadius="8" Loaded="CoverCard_Loaded" Unloaded="CoverCard_Unloaded">
                                     <Border.Background>
                                         <ImageBrush ImageSource="{Binding CoverSource}" Stretch="UniformToFill"/>
                                     </Border.Background>

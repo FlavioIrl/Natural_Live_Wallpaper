@@ -13,7 +13,7 @@ namespace NaturalLifeWallpaper;
 internal sealed class YoutubeDvrStream : IDisposable
 {
     private const int DelaySeconds = 600;
-    private const int BlockSeconds = 30;
+    private const int BlockSeconds = 15;
     private readonly string _dashFormat;
     private const string DashFormat = "bv*[height>1080][ext=webm][protocol=http_dash_segments_generator]";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -192,12 +192,30 @@ internal sealed class YoutubeDvrStream : IDisposable
             {
                 var segment = new UriBuilder(source) { Query = source.Query.TrimStart('?') +
                     "&sq=" + (sequence + index).ToString(CultureInfo.InvariantCulture) };
-                var bytes = await Http.GetByteArrayAsync(segment.Uri, cancellation).ConfigureAwait(false);
-                if (!bytes.AsSpan().StartsWith(new byte[] { 0x1a, 0x45, 0xdf, 0xa3 }))
+                var bytes = await ReadSegmentAsync(segment.Uri, cancellation).ConfigureAwait(false);
+                if (bytes.Length < 4 || bytes[0] != 0x1a || bytes[1] != 0x45 || bytes[2] != 0xdf || bytes[3] != 0xa3)
                     throw new IOException("O segmento recebido não é WebM.");
                 block[index] = bytes;
             }).ConfigureAwait(false);
         return block;
+    }
+
+    private static async Task<byte[]> ReadSegmentAsync(Uri url, CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(Http.Timeout);
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline.Token)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength is not long length)
+            return await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false);
+        if (length < 4 || length > Array.MaxLength)
+            throw new IOException("Tamanho inválido para o segmento WebM.");
+
+        var bytes = GC.AllocateUninitializedArray<byte>((int)length);
+        using var stream = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+        await stream.ReadExactlyAsync(bytes, deadline.Token).ConfigureAwait(false);
+        return bytes;
     }
 
     public void Dispose()

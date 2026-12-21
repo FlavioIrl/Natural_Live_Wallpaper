@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,6 +62,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeCoverLoading();
         Deactivated += (_, _) => _expandedTile?.Collapse();
         LoadFavorites();
         LoadCatalog();
@@ -97,11 +97,7 @@ public partial class MainWindow : Window
                 throw new InvalidDataException("O catálogo está vazio ou inválido.");
 
             _items.Clear();
-            foreach (CatalogItem item in items)
-            {
-                item.CoverSource = LoadCover(item.Cover, decodeWidth: 640);
-                _items.Add(item);
-            }
+            _items.AddRange(items);
 
             _categoryTiles = _items.GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
                 .OrderByDescending(group => group.Count())
@@ -118,7 +114,7 @@ public partial class MainWindow : Window
                 new(PlaylistName(WeatherPlaylist.RainOrClouds), WeatherPlaylist.RainOrClouds)
             ];
             _galleryEntries = playlists.Concat(_categoryTiles).ToArray();
-            var scenery = LoadCover("Assets/aurora-catalogo.jpg");
+            var scenery = CoverImage.Load("Assets/aurora-catalogo.jpg");
             if (scenery is not null)
                 CatalogScenery.Background = new ImageBrush(scenery)
                 {
@@ -127,7 +123,7 @@ public partial class MainWindow : Window
                     Stretch = Stretch.UniformToFill
                 };
 
-            var forest = LoadCover("Assets/floresta-neblina.jpg");
+            var forest = CoverImage.Load("Assets/floresta-neblina.jpg");
             if (forest is not null)
                 SidebarScenery.Background = new ImageBrush(forest) { Stretch = Stretch.UniformToFill, Opacity = .72 };
             RefreshGallery();
@@ -140,33 +136,6 @@ public partial class MainWindow : Window
             StatusText.Text = "Não foi possível carregar o catalogo";
             System.Windows.MessageBox.Show(this, ex.Message, "Erro no catálogo",
                 MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private static BitmapImage? LoadCover(string? cover, int decodeWidth = 0)
-    {
-        if (string.IsNullOrWhiteSpace(cover))
-            return null;
-
-        try
-        {
-            string path = Path.GetFullPath(cover, AppContext.BaseDirectory);
-            if (!File.Exists(path))
-                return null;
-
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.UriSource = new Uri(path, UriKind.Absolute);
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = decodeWidth;
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
-                                   or FormatException)
-        {
-            return null;
         }
     }
 
@@ -426,10 +395,7 @@ public partial class MainWindow : Window
         PreviewLocation.Text = item?.Name ?? "";
         PreviewMeta.Text = item?.DisplayMeta ?? "";
 
-        var cover = item?.CoverSource is { } source
-            ? new System.Windows.Media.ImageBrush(source) { Stretch = System.Windows.Media.Stretch.UniformToFill }
-            : null;
-        HeroPhoto.Background = cover ?? CatalogScenery.Background;
+        QueueCoverRefresh();
         UpdatePlaybackAppearance();
         FavoriteButton.ToolTip = _favorites.Contains(item?.Id ?? "") ? "Desmarcar favorita" : "Marcar como favorita";
         AutomationProperties.SetName(FavoriteButton, (string)FavoriteButton.ToolTip);
@@ -870,6 +836,7 @@ public partial class MainWindow : Window
         CategoryGallery.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
         LiveBrowser.Visibility = showCatalog || showSettings ? Visibility.Collapsed : Visibility.Visible;
+        QueueCoverRefresh();
         if (!showCatalog && !showSettings) RefreshCatalog();
         UpdateYouTubeConnectionNotice();
         UpdatePlaybackControls();
@@ -972,6 +939,7 @@ public partial class MainWindow : Window
 
     private void LiveTile_Loaded(object sender, RoutedEventArgs e)
     {
+        CoverCard_Loaded(sender, e);
         if (sender is LiveTile { DataContext: CatalogItem item } tile)
             UpdateTileSavedControls(tile, item);
     }
