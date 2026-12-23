@@ -41,6 +41,7 @@ internal static class UpdateInstallLauncher
             $folder = $env:NLW_INSTALL_DIR
             $setup = $env:NLW_INSTALLER
             $app = Join-Path $folder 'NaturalLifeWallpaper.exe'
+            $log = Join-Path (Split-Path -Parent $setup) 'update-install.log'
             $canRestart = $false
             try {
                 $running = Get-Process -Id ([int]$env:NLW_PROCESS_ID) -ErrorAction SilentlyContinue
@@ -59,17 +60,24 @@ internal static class UpdateInstallLauncher
                 if ($digest -ne $env:NLW_INSTALLER_HASH) {
                     throw 'A verificação final do instalador falhou.'
                 }
-                $arguments = '/DIR="' + $folder + '"'
+                $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART /RESTARTEXITCODE=3010 /NORESTARTAPPLICATIONS /DIR="' + $folder + '"'
                 $result = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
-                if ($result.ExitCode -eq 0) { $canRestart = $false }
+                if ($result.ExitCode -eq 3010) {
+                    $canRestart = $false
+                    Add-Type -AssemblyName PresentationFramework
+                    [System.Windows.MessageBox]::Show(
+                        'Reinicie o Windows para concluir a atualização e depois abra o aplicativo.',
+                        'Natural Life Wallpaper') | Out-Null
+                } elseif ($result.ExitCode -ne 0) {
+                    throw "O instalador terminou com o código $($result.ExitCode)."
+                }
             } catch {
                 try {
-                    $log = Join-Path (Split-Path -Parent $setup) 'update-install.log'
                     [IO.File]::WriteAllText($log, $_.Exception.Message)
                 } catch { }
                 Add-Type -AssemblyName PresentationFramework
                 [System.Windows.MessageBox]::Show(
-                    'Não foi possível iniciar a atualização. Abra o aplicativo e tente novamente.',
+                    'Não foi possível concluir a atualização. Tente novamente mais tarde.',
                     'Natural Life Wallpaper') | Out-Null
             } finally {
                 Remove-Item -LiteralPath $setup -ErrorAction SilentlyContinue

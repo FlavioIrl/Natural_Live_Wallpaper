@@ -40,7 +40,7 @@ internal static class WeatherPanel
             PixelFormat.Format32bppPArgb);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var ink = new SolidBrush(Color.FromArgb(176, 255, 255, 255));
+        using var ink = new SolidBrush(ThemeColors.ForDrawing("WallpaperClockColor"));
         void DrawLine(GraphicsPath path, RectangleF bounds, float top)
         {
             if (path.PointCount == 0) return;

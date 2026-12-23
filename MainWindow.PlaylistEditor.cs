@@ -17,7 +17,6 @@ public partial class MainWindow
             MinWidth = 560, MinHeight = 430, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize
         };
-        editor.Resources.MergedDictionaries.Add(Resources);
         var layout = new DockPanel { Margin = new Thickness(20) };
         editor.Content = layout;
         var top = new StackPanel();

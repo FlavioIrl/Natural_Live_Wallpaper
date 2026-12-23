@@ -22,7 +22,6 @@ public partial class MainWindow : Window
     private bool _exitRequested;
     private readonly List<CatalogItem> _items = [];
     private CategoryTile[] _galleryEntries = [];
-    private CategoryTile[] _categoryTiles = [];
     private WallpaperSession? _wallpaper;
     private CatalogItem? _wallpaperItem;
     private bool _wallpaperReady;

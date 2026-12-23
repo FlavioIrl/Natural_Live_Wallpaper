@@ -123,7 +123,7 @@ internal sealed class WallpaperForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         Bounds = monitor.Bounds;
-        BackColor = Color.Black;
+        BackColor = ThemeColors.ForDrawing("WallpaperBackgroundColor");
         DoubleBuffered = true;
     }
 
@@ -218,7 +218,7 @@ internal sealed class WallpaperForm : Form
             if (_cover is not null)
                 e.Graphics.DrawImage(_cover, FillBounds(_cover.Size));
             else
-                e.Graphics.Clear(Color.FromArgb(28, 39, 38));
+                e.Graphics.Clear(ThemeColors.ForDrawing("WallpaperLoadingBackgroundColor"));
             DrawPlaybackStatus(e.Graphics);
             return;
         }
@@ -237,7 +237,7 @@ internal sealed class WallpaperForm : Form
 
     private void DrawPlaybackStatus(Graphics graphics)
     {
-        using var shade = new SolidBrush(Color.FromArgb(130, 13, 20, 20));
+        using var shade = new SolidBrush(ThemeColors.ForDrawing("WallpaperStatusBackgroundColor"));
         graphics.FillRectangle(shade, ClientRectangle);
         using var title = new Font("Segoe UI", 22, FontStyle.Bold);
         using var caption = new Font("Segoe UI", 13);
@@ -245,10 +245,10 @@ internal sealed class WallpaperForm : Form
         var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
         TextRenderer.DrawText(graphics, _location, title, new Rectangle(12, center - title.Height,
-            Math.Max(1, ClientSize.Width - 24), title.Height + 4), Color.White, flags);
+            Math.Max(1, ClientSize.Width - 24), title.Height + 4), ThemeColors.ForDrawing("WallpaperStatusTitleColor"), flags);
         string status = _paused ? "Reprodução pausada" : "Conectando à transmissão" + new string('.', 1 + (int)(Environment.TickCount64 / 500 % 3));
         TextRenderer.DrawText(graphics, status, caption, new Rectangle(0, center + 8, ClientSize.Width,
-            caption.Height + 4), Color.FromArgb(163, 248, 207), flags);
+            caption.Height + 4), ThemeColors.ForDrawing("WallpaperStatusCaptionColor"), flags);
     }
 
     private Rectangle FillBounds(Size size)

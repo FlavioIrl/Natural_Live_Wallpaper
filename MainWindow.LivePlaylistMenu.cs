@@ -54,7 +54,6 @@ public partial class MainWindow
             BorderThickness = new Thickness(1),
             Child = content
         };
-        panel.Resources.MergedDictionaries.Add(Resources);
         TextElement.SetForeground(panel, Foreground);
         KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
         menu.Child = panel;

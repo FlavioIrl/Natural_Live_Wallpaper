@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using System.Windows.Threading;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
@@ -9,20 +8,15 @@ public partial class MainWindow
 {
     private Forms.ContextMenuStrip CreateTrayMenu()
     {
-        Drawing.Color ThemeColor(string key)
-        {
-            var color = ((SolidColorBrush)FindResource(key)).Color;
-            return Drawing.Color.FromArgb(color.R, color.G, color.B);
-        }
-
-        var colors = new TrayColors(Drawing.Color.FromArgb(39, 46, 51), ThemeColor("InputBrush"), ThemeColor("Accent"));
+        var colors = new TrayColors(ThemeColors.ForDrawing("TrayBackgroundColor"),
+            ThemeColors.OpaqueBrushColor("InputBrush"), ThemeColors.OpaqueBrushColor("Accent"));
         var menuFont = new Drawing.Font("Segoe UI", 9.5f);
         var itemPadding = new Forms.Padding(10, 3, 10, 3);
         var menu = new Forms.ContextMenuStrip
         {
             ShowImageMargin = false,
             BackColor = colors.ToolStripDropDownBackground,
-            ForeColor = ThemeColor("TextBrush"),
+            ForeColor = ThemeColors.OpaqueBrushColor("TextBrush"),
             Font = menuFont,
             Renderer = new TrayRenderer(colors)
         };
@@ -162,13 +156,13 @@ public partial class MainWindow
     {
         protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = e.Item.Enabled ? Drawing.Color.FromArgb(238, 241, 243) : Drawing.Color.FromArgb(151, 160, 166);
+            e.TextColor = ThemeColors.ForDrawing(e.Item.Enabled ? "TrayEnabledTextColor" : "TrayDisabledTextColor");
             base.OnRenderItemText(e);
         }
 
         protected override void OnRenderArrow(Forms.ToolStripArrowRenderEventArgs e)
         {
-            e.ArrowColor = Drawing.Color.FromArgb(203, 211, 216);
+            e.ArrowColor = ThemeColors.ForDrawing("TrayArrowColor");
             base.OnRenderArrow(e);
         }
     }

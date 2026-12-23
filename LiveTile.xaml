@@ -2,13 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="220" Height="168" Margin="0,0,12,12"
              VerticalAlignment="Top" Foreground="{DynamicResource TextBrush}">
     <Border x:Name="Frame" Opacity=".78" Padding="5" CornerRadius="14" BorderThickness="1"
-            BorderBrush="{DynamicResource Line}">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#F13A4549" Offset="0"/>
-                <GradientStop Color="#F51B2225" Offset=".65"/>
-            </LinearGradientBrush>
-        </Border.Background>
+            BorderBrush="{DynamicResource Line}" Background="{DynamicResource TileBackgroundBrush}">
         <StackPanel>
             <Grid>
             <Button Click="Open_Click" AutomationProperties.Name="{Binding Name}" Cursor="Hand">
@@ -16,7 +10,7 @@
                 <StackPanel>
                     <Border x:Name="Photo" Height="117" CornerRadius="10">
                         <Border.Background><ImageBrush ImageSource="{Binding CoverSource}" Stretch="UniformToFill"/></Border.Background>
-                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#BD1B2421" Margin="6" Padding="6,3" CornerRadius="8">
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource TileBadgeBackgroundBrush}" Margin="6" Padding="6,3" CornerRadius="8">
                             <TextBlock Style="{DynamicResource StreamBadge}"/>
                         </Border>
                     </Border>
@@ -25,13 +19,13 @@
                 </StackPanel>
             </Button>
                 <Button x:Name="Favorite" Click="Favorite_Click" HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Background="#E01B2421" FontFamily="Segoe UI Symbol" FontSize="15"
+                        Background="{DynamicResource FavoriteButtonBackgroundBrush}" FontFamily="Segoe UI Symbol" FontSize="15"
                         Width="44" Height="36" Padding="0" Margin="8"/>
             </Grid>
             <Border x:Name="Reveal" Height="0" ClipToBounds="True" IsEnabled="False">
                 <StackPanel x:Name="Details" VerticalAlignment="Top" Margin="6,0,6,6">
                     <TextBlock Text="{Binding DisplayMeta}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                    <Border Background="#8124322D" CornerRadius="8" Padding="9" Margin="0,8">
+                    <Border Background="{DynamicResource TileWeatherBackgroundBrush}" CornerRadius="8" Padding="9" Margin="0,8">
                         <DockPanel>
                             <TextBlock x:Name="WeatherSymbol" DockPanel.Dock="Left" FontFamily="Segoe UI Symbol" FontSize="26"
                                        Foreground="{DynamicResource Accent}" Margin="0,0,10,0" VerticalAlignment="Center"/>

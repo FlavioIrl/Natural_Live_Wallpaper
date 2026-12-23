@@ -8,8 +8,8 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar 1.4.1 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.1/NaturalLifeWallpaper-1.4.1-win11-x64.exe)
-- [Baixar 1.4.1 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.1/NaturalLifeWallpaper-1.4.1-win10-x64.exe)
+- [Baixar 1.4.2 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.2/NaturalLifeWallpaper-1.4.2-win11-x64.exe)
+- [Baixar 1.4.2 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.2/NaturalLifeWallpaper-1.4.2-win10-x64.exe)
 
 Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases).
 
@@ -17,7 +17,7 @@ Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https
 
 Nas versões com atualização integrada, o aplicativo consulta as Releases do GitHub ao abrir e a cada seis horas. Também é possível usar **Verificar atualizações** no menu da bandeja. **Mais tarde** adia o aviso daquela versão por 24 horas.
 
-Ao escolher **Atualizar agora** em uma instalação normal, o aplicativo baixa o pacote para o seu Windows, verifica o tamanho e o SHA-256 publicado pelo GitHub e fecha antes de abrir o instalador. Use a pasta já selecionada pelo instalador para substituir a versão anterior. Favoritos, lives salvas, playlists e preferências ficam no AppData e são mantidos. Cópias abertas fora de uma instalação levam à página da Release.
+Ao escolher **Atualizar agora** em uma instalação normal, o aplicativo baixa o pacote para o seu Windows, verifica o tamanho e o SHA-256 publicado pelo GitHub e fecha. A instalação ocorre na mesma pasta, sem abrir o assistente, e o aplicativo reabre ao terminar. Favoritos, lives salvas, playlists e preferências ficam no AppData e são mantidos. Cópias abertas fora de uma instalação levam à página da Release.
 
 Para disponibilizar uma atualização, incremente `<Version>` em `NaturalLifeWallpaper.csproj`, gere o instalador com `installer/Build-Beta.ps1` e publique uma Release com a tag `vMAJOR.MINOR.PATCH`. Envie como anexo `NaturalLifeWallpaper-MAJOR.MINOR.PATCH-win11-x64.exe` e, se houver suporte ao Windows 10, o arquivo correspondente `-win10-x64.exe`. O verificador oferece versões numeradas mais novas com instalador compatível e SHA-256 nos metadados da Release. Uma Release numerada pode estar marcada como pré-lançamento, como a 1.4.0. Tags com sufixos como `-teste` ficam fora da consulta.
 

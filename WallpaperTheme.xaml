@@ -3,7 +3,77 @@
     <SolidColorBrush x:Key="SidebarBrush" Color="#C7192023"/>
     <SolidColorBrush x:Key="TextBrush" Color="#FFFAFBFC"/>
     <FontFamily x:Key="InterfaceFont">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <Thickness x:Key="PanelInset">16</Thickness>
+    <Color x:Key="AccentColor">#75F5B9</Color>
+    <SolidColorBrush x:Key="NavigationBackgroundBrush" Color="#101816"/>
+    <SolidColorBrush x:Key="LogoShadowBrush" Color="#128958"/>
+    <SolidColorBrush x:Key="LogoSlopeBrush" Color="#24BB77"/>
+    <SolidColorBrush x:Key="PrimaryActionBrush" Color="#CC405953"/>
+    <SolidColorBrush x:Key="StreamBadgeBackgroundBrush" Color="#D0101214"/>
+    <SolidColorBrush x:Key="TileBadgeBackgroundBrush" Color="#BD1B2421"/>
+    <SolidColorBrush x:Key="FavoriteButtonBackgroundBrush" Color="#E01B2421"/>
+    <SolidColorBrush x:Key="TileWeatherBackgroundBrush" Color="#8124322D"/>
+    <SolidColorBrush x:Key="SavedCardHoverBrush" Color="#9E666C73"/>
+    <SolidColorBrush x:Key="SavedCardSelectedBrush" Color="#AD3B564D"/>
+    <SolidColorBrush x:Key="NoticeTextBrush" Color="#FFE5AC"/>
+    <SolidColorBrush x:Key="SettingsTabHoverBrush" Color="#35464B"/>
+    <SolidColorBrush x:Key="SettingsTabSelectedBrush" Color="#213D36"/>
+    <SolidColorBrush x:Key="PerformancePanelBrush" Color="#50101417"/>
+    <SolidColorBrush x:Key="GraphicsWarningBackgroundBrush" Color="#302820"/>
+    <SolidColorBrush x:Key="GraphicsWarningBorderBrush" Color="#665137"/>
+    <SolidColorBrush x:Key="GraphicsWarningTextBrush" Color="#FFD797"/>
+    <Color x:Key="TrayBackgroundColor">#272E33</Color>
+    <Color x:Key="TrayEnabledTextColor">#EEF1F3</Color>
+    <Color x:Key="TrayDisabledTextColor">#97A0A6</Color>
+    <Color x:Key="TrayArrowColor">#CBD3D8</Color>
+    <Color x:Key="WallpaperBackgroundColor">Black</Color>
+    <Color x:Key="WallpaperLoadingBackgroundColor">#1C2726</Color>
+    <Color x:Key="WallpaperStatusBackgroundColor">#820D1414</Color>
+    <Color x:Key="WallpaperStatusTitleColor">White</Color>
+    <Color x:Key="WallpaperStatusCaptionColor">#A3F8CF</Color>
+    <Color x:Key="WallpaperClockColor">#B0FFFFFF</Color>
+    <LinearGradientBrush x:Key="TileBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F13A4549" Offset="0"/>
+        <GradientStop Color="#F51B2225" Offset=".65"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GalleryRowLeftEdgeBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#C475F5B9"/>
+        <GradientStop Color="#0075F5B9" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GalleryRowRightEdgeBrush" StartPoint="1,0" EndPoint="0,0">
+        <GradientStop Color="#C475F5B9"/>
+        <GradientStop Color="#0075F5B9" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GalleryTopEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#CF10191C" Offset="0"/>
+        <GradientStop Color="#0010191C" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="WindowTopGlowBrush" Center=".22,.13" GradientOrigin=".22,.13" RadiusX=".42" RadiusY=".55">
+        <GradientStop Color="#664C565B" Offset="0"/>
+        <GradientStop Color="#00A7AAB2" Offset="1"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="WindowRightGlowBrush" Center=".89,.40" GradientOrigin=".89,.40" RadiusX=".35" RadiusY=".47">
+        <GradientStop Color="#65486062" Offset="0"/>
+        <GradientStop Color="#00AFBAC0" Offset="1"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="WindowBottomGlowBrush" Center=".30,.96" GradientOrigin=".30,.96" RadiusX=".52" RadiusY=".33">
+        <GradientStop Color="#663A4150" Offset="0"/>
+        <GradientStop Color="#00777F90" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="SidebarSceneryMask" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="Transparent" Offset="0"/>
+        <GradientStop Color="#DAFFFFFF" Offset=".24"/>
+        <GradientStop Color="White" Offset=".66"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CatalogSceneryMask" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#EDFFFFFF" Offset="0"/>
+        <GradientStop Color="#CBFFFFFF" Offset=".42"/>
+        <GradientStop Color="Transparent" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CatalogSceneryTintBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#AF08100E" Offset="0"/>
+        <GradientStop Color="#2808100E" Offset=".6"/>
+        <GradientStop Color="#7908100E" Offset="1"/>
+    </LinearGradientBrush>
     <Style x:Key="PageTransition" TargetType="Grid">
         <Style.Triggers><Trigger Property="IsVisible" Value="True">
             <Trigger.EnterActions><BeginStoryboard><Storyboard>
@@ -12,7 +82,7 @@
         </Trigger></Style.Triggers>
     </Style>
         <SolidColorBrush x:Key="Muted" Color="#E0E3E7"/>
-        <SolidColorBrush x:Key="Accent" Color="#75F5B9"/>
+        <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}"/>
         <Style x:Key="StreamBadge" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Muted}"/>
             <Setter Property="FontSize" Value="11"/>
@@ -44,7 +114,7 @@
             <GradientStop Color="#63495358" Offset="0"/><GradientStop Color="#95222A2E" Offset=".33"/>
             <GradientStop Color="#C520282B" Offset="1"/>
         </LinearGradientBrush>
-        <DropShadowEffect x:Key="SelectionGlow" Color="#75F5B9" BlurRadius="9" ShadowDepth="0" Opacity=".95"/>
+        <DropShadowEffect x:Key="SelectionGlow" Color="{StaticResource AccentColor}" BlurRadius="9" ShadowDepth="0" Opacity=".95"/>
         <SolidColorBrush x:Key="InputBrush" Color="#AE333D40"/>
         <Style x:Key="Panel" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>

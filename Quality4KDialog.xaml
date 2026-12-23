@@ -5,10 +5,6 @@
         WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="Transparent" Foreground="{DynamicResource TextBrush}"
         FontFamily="{DynamicResource InterfaceFont}" FontSize="14" UseLayoutRounding="True">
-    <Window.Resources>
-        <ResourceDictionary Source="WallpaperTheme.xaml"/>
-    </Window.Resources>
-
     <Border Background="{StaticResource CanvasBrush}" BorderBrush="{StaticResource Line}"
             BorderThickness="1" CornerRadius="16" Padding="24">
         <StackPanel FocusManager.FocusedElement="{Binding ElementName=CancelButton}">

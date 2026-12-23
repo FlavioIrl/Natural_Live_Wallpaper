@@ -124,6 +124,10 @@ public static class Program
         {
             ShutdownMode = ShutdownMode.OnMainWindowClose
         };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/NaturalLifeWallpaper;component/WallpaperTheme.xaml", UriKind.Relative)
+        });
         try
         {
             app.Run(new MainWindow());

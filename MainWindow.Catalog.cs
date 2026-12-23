@@ -117,7 +117,7 @@ public partial class MainWindow
             _lastConfirmedWallpaper = byId.TryGetValue(confirmed.Item.Id, out var item)
                 ? confirmed with { Item = item } : null;
 
-        _categoryTiles = current.GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
+        var categoryTiles = current.GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.Create(Portuguese, ignoreCase: true))
             .Select(group => new CategoryTile(group.Key))
@@ -127,12 +127,12 @@ public partial class MainWindow
             new(PlaylistName(WeatherPlaylist.Snow), WeatherPlaylist.Snow),
             new(PlaylistName(WeatherPlaylist.RainOrClouds), WeatherPlaylist.RainOrClouds)
         ];
-        _galleryEntries = playlists.Concat(_categoryTiles).ToArray();
+        _galleryEntries = playlists.Concat(categoryTiles).ToArray();
         _clearingGalleryFilters = true;
         try
         {
             var category = CategoryCombo.SelectedItem as string;
-            CategoryCombo.ItemsSource = _categoryTiles.Select(tile => tile.Name)
+            CategoryCombo.ItemsSource = categoryTiles.Select(tile => tile.Name)
                 .Prepend(FourKCategory).Prepend("Todas as categorias").ToArray();
             CategoryCombo.SelectedItem = category;
             if (CategoryCombo.SelectedIndex < 0) CategoryCombo.SelectedIndex = 0;

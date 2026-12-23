@@ -149,6 +149,7 @@ public partial class MainWindow
             installer = await AppUpdates.DownloadAsync(_updateClient, release, directory, progress, download.Token);
             download.Token.ThrowIfCancellationRequested();
             File.WriteAllText(installer + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+            AppUpdateText.Text = "Instalando a atualização. O aplicativo será reaberto ao terminar.";
             UpdateInstallLauncher.StartAfterExit(installer, release.Sha256, installedIn);
             installer = null; // The launcher now owns the verified installer.
             _exitRequested = true;
