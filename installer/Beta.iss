@@ -31,6 +31,9 @@ Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cr
 [Icons]
 Name: "{userprograms}\Natural Life Wallpaper"; Filename: "{app}\NaturalLifeWallpaper.exe"; WorkingDir: "{app}"
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Natural Life Wallpaper"; Flags: uninsdeletevalue
+
 [Run]
 Filename: "{app}\NaturalLifeWallpaper.exe"; Description: "Abrir Natural Life Wallpaper"; Flags: nowait postinstall skipifsilent
 

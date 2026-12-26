@@ -1,0 +1,222 @@
+<UserControl x:Class="NaturalLifeWallpaper.InicioView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Style="{StaticResource PageTransition}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition x:Name="ColunaDeDetalhes" Width="285"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="PainelDeDetalhes" Grid.Column="1" Style="{StaticResource Panel}" Padding="14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Grid Height="124">
+                    <Border x:Name="FotoDaLive" CornerRadius="9"/>
+                    <Border x:Name="SeloDeTransmissao" Background="{StaticResource StreamBadgeBackgroundBrush}" CornerRadius="8" Padding="7,3"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                        <TextBlock Style="{StaticResource StreamBadge}"/>
+                    </Border>
+                    <Button x:Name="BotaoFavoritar" Click="AoClicarEmFavoritar" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Background="{StaticResource FavoriteButtonBackgroundBrush}" FontFamily="Segoe UI Symbol" FontSize="15"
+                            Width="44" Height="36" Padding="0" Margin="8"/>
+                </Grid>
+                <StackPanel x:Name="PainelDeReproducaoDaPlaylist" Visibility="Collapsed" Margin="0,12,0,4">
+                    <TextBlock x:Name="NomeDaPlaylistEmReproducao" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="LiveAtualDaPlaylist" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="ContagemRegressivaDaPlaylist" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <UniformGrid Columns="2">
+                        <Button x:Name="BotaoLiveAnterior" Content="Live anterior" Click="AoClicarEmLiveAnterior"
+                                Padding="5,7" Margin="0,0,3,0"/>
+                        <Button x:Name="BotaoProximaLive" Content="Próxima live" Click="AoClicarEmProximaLive"
+                                Padding="5,7" Margin="3,0,0,0"/>
+                    </UniformGrid>
+                    <Border Margin="0,12,0,0" CornerRadius="10" BorderBrush="{StaticResource Line}"
+                            BorderThickness="1" Background="{StaticResource SidebarBrush}">
+                        <StackPanel>
+                            <ToggleButton x:Name="BotaoDefinirDuracao" Content="Definir duração"
+                                          Checked="AoAlterarEditorDeDuracao" Unchecked="AoAlterarEditorDeDuracao">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="CabecalhoDaDuracao" Background="Transparent" CornerRadius="9" Padding="10,9"
+                                                BorderBrush="Transparent" BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="&#xE121;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                           Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                                                  TextElement.Foreground="{StaticResource TextBrush}"
+                                                                  TextElement.FontWeight="SemiBold"/>
+                                                <Path x:Name="SetaDaDuracao" Grid.Column="2" Data="M 0,0 L 4,4 L 8,0"
+                                                      Stroke="{StaticResource Muted}" StrokeThickness="1.5"
+                                                      VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CabecalhoDaDuracao" Property="Background" Value="{StaticResource InputBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="CabecalhoDaDuracao" Property="Background" Value="{StaticResource InputBrush}"/>
+                                                <Setter TargetName="SetaDaDuracao" Property="Data" Value="M 0,4 L 4,0 L 8,4"/>
+                                                <Setter TargetName="SetaDaDuracao" Property="Stroke" Value="{StaticResource Accent}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="CabecalhoDaDuracao" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Border x:Name="AreaDaDuracao" Height="0" Opacity="0" ClipToBounds="True" Visibility="Collapsed">
+                                <StackPanel x:Name="FormularioDeDuracao" Margin="10,9,10,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="118"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CampoDeDuracao" MaxLength="4" Height="34" Margin="0,0,8,0"
+                                                 AutomationProperties.Name="Duração da playlist"/>
+                                        <ComboBox x:Name="UnidadeDeDuracao" Grid.Column="1" Height="34" SelectedIndex="0"
+                                                  AutomationProperties.Name="Unidade da duração">
+                                            <ComboBoxItem Content="Minutos"/>
+                                            <ComboBoxItem Content="Horas"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <UniformGrid Columns="2" Margin="0,8,0,0">
+                                        <Button Content="Salvar duração" Click="AoClicarEmSalvarDuracao" Padding="5,7" Margin="0,0,3,0"/>
+                                        <Button Content="Só manual" Click="AoClicarEmTrocaManual" Padding="5,7" Margin="3,0,0,0"/>
+                                    </UniformGrid>
+                                    <TextBlock x:Name="MensagemDaDuracao" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="TituloDaLive" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                <TextBlock x:Name="InformacoesDaLive" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="BotaoSalvarLive" DockPanel.Dock="Right" Width="36" Padding="0" Margin="6,0,0,0" Click="AoClicarEmSalvarLive"
+                            Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" ToolTip="Remover das salvas" AutomationProperties.Name="Remover das salvas"/>
+                    <Button Click="AoClicarEmAplicarWallpaper" Background="{StaticResource PrimaryActionBrush}" FontWeight="SemiBold">
+                        <TextBlock x:Name="TextoAplicarWallpaper" Text="Aplicar wallpaper"/>
+                    </Button>
+                </DockPanel>
+                <Button Margin="0,12,0,0" Click="AoClicarEmQualidade" Content="Qualidade e imagem"/>
+                <Button x:Name="BotaoSalvarEmPlaylist" Margin="0,8,0,0" Click="AoClicarEmSalvarEmPlaylist"
+                        AutomationProperties.Name="Playlists da live" ToolTip="Adicionar a uma playlist">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0"/>
+                        <TextBlock Text="Salvar em playlist"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Margin="0,0,15,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,14">
+                <Button DockPanel.Dock="Right" Content="Explorar catálogo" Click="AoClicarEmAbrirCatalogo" Margin="12,0,0,0"/>
+                <TextBlock Text="Lives salvas" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+            <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                <ComboBox x:Name="FiltroDeCategoria" Width="155" Height="32" Margin="0,0,10,6"
+                          AutomationProperties.Name="Categoria" SelectionChanged="AoAlterarFiltros"/>
+                <CheckBox x:Name="FiltroDeFavoritas" Content="Favoritas" Foreground="{StaticResource TextBrush}"
+                          VerticalAlignment="Center" Margin="0,0,12,6" Checked="AoAlterarFiltros" Unchecked="AoAlterarFiltros"/>
+                <CheckBox x:Name="FiltroDePlaylists" Content="Playlists" Foreground="{StaticResource TextBrush}"
+                          VerticalAlignment="Center" Margin="0,0,0,6"
+                          Checked="AoAlterarFiltroDePlaylists" Unchecked="AoAlterarFiltroDePlaylists"/>
+            </WrapPanel>
+            <ScrollViewer x:Name="RolagemDasPlaylists" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,8"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="LinhasDePlaylists" ItemTemplate="{DynamicResource GalleryRowTemplate}"/>
+            </ScrollViewer>
+            <StackPanel x:Name="PainelSemLivesSalvas" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+                <TextBlock x:Name="TituloSemLives" Text="Nenhuma live salva ainda" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                <TextBlock x:Name="OrientacaoSemLives" Text="Abra o catálogo e use Salvar nas lives que quiser guardar." Foreground="{StaticResource Muted}"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
+            </StackPanel>
+            <ListBox x:Name="ListaDeLivesSalvas" Grid.Row="3" SelectionChanged="AoSelecionarLiveSalva"
+                     Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Width" Value="188"/>
+                        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                        <Setter Property="Margin" Value="5,5,5,5"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="ToolTip" Value="{Binding Name}"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Grid><Border x:Name="ContornoDaSelecao" Visibility="Hidden" BorderThickness="2" BorderBrush="{StaticResource Accent}" CornerRadius="13"/>
+                                    <Border x:Name="CartaoDaLive" Background="{StaticResource SurfaceBrush}" CornerRadius="13"
+                                            BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="5">
+                                        <ContentPresenter/>
+                                    </Border></Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="CartaoDaLive" Property="Background" Value="{StaticResource SavedCardHoverBrush}"/>
+                                        </Trigger>
+                                        <EventTrigger RoutedEvent="Mouse.MouseEnter"><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="CartaoDaLive" Storyboard.TargetProperty="Opacity" From=".88" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></EventTrigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="ContornoDaSelecao" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="ContornoDaSelecao" Property="Effect" Value="{StaticResource SelectionGlow}"/>
+                                            <Setter TargetName="CartaoDaLive" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            <Setter TargetName="CartaoDaLive" Property="Background" Value="{StaticResource SavedCardSelectedBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter TargetName="CartaoDaLive" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <Border Width="176" Height="99" CornerRadius="8" Loaded="AoCarregarCapa" Unloaded="AoDescarregarCapa">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding CoverSource}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Background="{StaticResource StreamBadgeBackgroundBrush}" CornerRadius="8" Margin="5" Padding="4,1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="★" Foreground="{StaticResource NoticeTextBrush}" AutomationProperties.Name="Favorita"/>
+                                </Border>
+                            </Border>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       Margin="4,7,4,0"/>
+                            <TextBlock Text="{Binding DisplayMeta}" Foreground="{StaticResource Muted}"
+                                       FontSize="11" Margin="4,4,4,3" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </Grid>
+</UserControl>

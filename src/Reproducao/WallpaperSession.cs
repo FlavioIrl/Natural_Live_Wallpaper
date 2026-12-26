@@ -6,7 +6,7 @@ using SharpGen.Runtime;
 namespace NaturalLifeWallpaper;
 
 internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo,
-    bool useFirefoxSession) : IDisposable
+    bool useFirefoxSession, Func<CancellationToken, Task<Uri?>>? consultarVarianteHls) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -41,6 +41,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private Size _visibleSize;
     public string? PerformanceSummary { get; private set; }
     private MpvPlayer? _player;
+    private CancellationTokenSource? _consultaDaVarianteHls;
+    private Uri? _enderecoDaVarianteHls;
+    private bool _varianteHlsResolvida;
     private YoutubeDvrStream? _youtubeDvr;
     private bool _youtubeDvrFailed;
     private int _originalVolume;
@@ -75,7 +78,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         if (volume > 0 && !_requestedAudio && YoutubeDvrStream.Supports(url) && !_player.HasAudioTrack)
         {
             ReleasePlayer();
-            StartPlayer();
+            _ = StartPlayerAsync();
             return;
         }
         try { _player.SetOriginalVolume(volume); }
@@ -114,10 +117,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         (_player is not null || IsSuspended);
 
     public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality,
-        bool startPaused = false, bool useFirefoxSession = false)
+        bool startPaused = false, bool useFirefoxSession = false,
+        Func<CancellationToken, Task<Uri?>>? consultarVarianteHls = null)
     {
         var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo,
-            useFirefoxSession && YoutubeDvrStream.Supports(item.Url)) { IsManuallyPaused = startPaused };
+            useFirefoxSession && YoutubeDvrStream.Supports(item.Url), consultarVarianteHls)
+            { IsManuallyPaused = startPaused };
         try
         {
             var source = item.CoverSource as System.Windows.Media.Imaging.BitmapSource
@@ -236,7 +241,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         bool resuming = IsSuspended;
         IsSuspended = false;
         if (_player is null && _failure is null)
-            StartPlayer();
+            _ = StartPlayerAsync();
 
         if (_player is not null && (resuming || (_redrawFrame && _hasFrame)))
         {
@@ -245,10 +250,34 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         }
     }
 
-    private void StartPlayer()
+    private async Task StartPlayerAsync()
     {
+        if (_consultaDaVarianteHls is not null) return;
+
         try
         {
+            if (!_varianteHlsResolvida && consultarVarianteHls is not null)
+            {
+                using var consulta = new CancellationTokenSource();
+                _consultaDaVarianteHls = consulta;
+                try
+                {
+                    var endereco = await consultarVarianteHls(consulta.Token);
+                    if (consulta.IsCancellationRequested) return;
+                    _enderecoDaVarianteHls = endereco;
+                    _varianteHlsResolvida = true;
+                }
+                catch (OperationCanceledException) when (consulta.IsCancellationRequested)
+                {
+                    return;
+                }
+                finally
+                {
+                    if (ReferenceEquals(_consultaDaVarianteHls, consulta))
+                        _consultaDaVarianteHls = null;
+                }
+            }
+
             _player = CreatePlayer();
             if (PreferSegments)
             {
@@ -256,7 +285,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
             }
             _requestedAudio = _youtubeDvr == null && !_audioFallback && _originalVolume > 0;
-            _player.Load(_youtubeDvr?.Address ?? url, _requestedAudio ? _originalVolume : 0, quality);
+            _player.Load(_youtubeDvr?.Address ?? _enderecoDaVarianteHls?.AbsoluteUri ?? url,
+                _requestedAudio ? _originalVolume : 0, quality);
             _loadDeadline = DateTimeOffset.UtcNow.AddSeconds(_youtubeDvr is null ? 30 : 45);
         }
         catch (InvalidOperationException exception)
@@ -431,6 +461,8 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void ReleasePlayer()
     {
+        _consultaDaVarianteHls?.Cancel();
+        _consultaDaVarianteHls = null;
         ResetSample();
         _youtubeDvr?.Dispose();
         _youtubeDvr = null;
@@ -459,7 +491,15 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _audioFallback = true;
             _failure = null;
             ReleasePlayer();
-            StartPlayer();
+            _ = StartPlayerAsync();
+            return _failure;
+        }
+        if (_enderecoDaVarianteHls is not null && !_hasFrame && (failure != null || HasTimedOut))
+        {
+            _enderecoDaVarianteHls = null;
+            _failure = null;
+            ReleasePlayer();
+            _ = StartPlayerAsync();
             return _failure;
         }
         if (_youtubeDvr is not { } stream || (failure is null && !stream.HasEnded && !HasTimedOut))
@@ -467,7 +507,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
         _youtubeDvrFailed = true;
         ReleasePlayer();
-        StartPlayer();
+        _ = StartPlayerAsync();
         return _failure;
     }
 

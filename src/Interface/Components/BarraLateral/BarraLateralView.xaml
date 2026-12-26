@@ -1,0 +1,35 @@
+<UserControl x:Class="NaturalLifeWallpaper.BarraLateralView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="{StaticResource WindowTitleBarHeight}"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Border Grid.RowSpan="2" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Background="{StaticResource NavigationBackgroundBrush}"/>
+        <DockPanel Grid.Row="1" Margin="0,0,1,0">
+            <StackPanel DockPanel.Dock="Top" Margin="16,3,15,4">
+            <Border Width="40" Height="40" CornerRadius="13" HorizontalAlignment="Left" Margin="4,0,0,14"
+                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <Viewbox Width="28" HorizontalAlignment="Center">
+                    <Grid Width="68" Height="38">
+                        <Path Fill="{StaticResource LogoShadowBrush}" Data="M 16,38 L 44,6 L 68,38 Z"/>
+                        <Path Fill="{StaticResource Accent}" Data="M 0,38 L 26,0 L 52,38 Z"/>
+                        <Path Fill="{StaticResource LogoSlopeBrush}" Data="M 26,0 L 52,38 L 25,38 L 34,28 L 24,18 Z"/>
+                    </Grid>
+                </Viewbox>
+            </Border>
+            <TextBlock Text="Natural Life" FontSize="22" FontWeight="SemiBold" Margin="4,0,0,0"/>
+            <TextBlock Text="Wallpaper" FontSize="14" Foreground="{StaticResource Muted}" Margin="4,0,0,24"/>
+            <RadioButton x:Name="BotaoInicio" GroupName="Catalog" Style="{StaticResource Nav}" Content="Início" Tag="&#xE80F;"
+                         IsChecked="True" Checked="AoMarcarPagina"/>
+            <RadioButton x:Name="BotaoCatalogo" GroupName="Catalog" Style="{StaticResource Nav}" Content="Catálogo" Tag="&#xE8FD;"
+                         Checked="AoMarcarPagina"/>
+            <RadioButton x:Name="BotaoConfiguracoes" GroupName="Catalog" Style="{StaticResource Nav}"
+                         Content="Configurações" Tag="&#xE713;" Checked="AoMarcarPagina"/>
+        </StackPanel>
+
+            <Border x:Name="CenarioDaBarraLateral" IsHitTestVisible="False" OpacityMask="{StaticResource SidebarSceneryMask}"/>
+        </DockPanel>
+    </Grid>
+</UserControl>

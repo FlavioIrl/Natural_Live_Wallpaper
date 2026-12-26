@@ -15,7 +15,7 @@ internal sealed class YoutubeDvrStream : IDisposable
     private const int BlockSeconds = 15;
     private const int PrefetchSeconds = 10;
     private readonly string _dashFormat;
-    private const string DashFormat = "bv*[height>1080][ext=webm][protocol=http_dash_segments_generator]";
+    private const string DashFormat = "bv*[ext=webm][protocol=http_dash_segments_generator]";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly record struct Source(Uri Url, string FormatId, double SegmentSeconds);
     private readonly string _videoUrl;
@@ -33,7 +33,7 @@ internal sealed class YoutubeDvrStream : IDisposable
 
     public YoutubeDvrStream(string videoUrl, VideoQuality quality, bool useFirefoxSession)
     {
-        _dashFormat = DashFormat + (quality == VideoQuality.QuadHd ? "[height<=1440]" : "[height<=2160]");
+        _dashFormat = $"{DashFormat}[height={ResolucaoDeVideo.Altura(quality)}]";
         _videoUrl = videoUrl;
         _useFirefoxSession = useFirefoxSession;
         _listener.Start();

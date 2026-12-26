@@ -12,15 +12,6 @@ internal sealed class MpvPlayer : IDisposable
         new Microsoft.VisualBasic.Devices.ComputerInfo().TotalPhysicalMemory <= 4UL * 1024 * 1024 * 1024
             ? 720 : 1080;
 
-    private static int PreferredHeight(VideoQuality quality) => quality switch
-    {
-        VideoQuality.Low => 480,
-        VideoQuality.Hd => 720,
-        VideoQuality.FullHd => 1080,
-        VideoQuality.QuadHd => 1440,
-        _ => PerformanceHeight
-    };
-
     private enum RenderParameterType { ApiType = 1, BlockForTargetTime = 12, SkipRendering = 13, Size = 17, Format = 18, Stride = 19, Pixels = 20, D3D11Init = 21, D3D11Target = 22 }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -129,7 +120,8 @@ internal sealed class MpvPlayer : IDisposable
             SetOption("aid", "no");
             if (loopVideo) SetOption("loop-file", "inf");
             bool highQuality = quality == VideoQuality.High;
-            SetOption("ytdl-format", highQuality ? "bv*" : $"bv*[height<={PreferredHeight(quality)}]/wv*");
+            SetOption("ytdl-format", highQuality ? "bv*" :
+                $"bv*[height<={ResolucaoDeVideo.Altura(quality) ?? PerformanceHeight}]/wv*");
             string extractorOptions = highQuality ? "format-sort=%10%height,fps,format-sort-force="
                 : "format-sort=%7%res,fps";
             if (useFirefoxSession) extractorOptions += ",cookies-from-browser=firefox,js-runtimes=node";
@@ -167,15 +159,22 @@ internal sealed class MpvPlayer : IDisposable
 
     public void Load(string url, int volume, VideoQuality quality)
     {
-        if (volume > 0)
-        {
-            if (YoutubeDvrStream.Supports(url))
-                Command("set", "ytdl-format", quality == VideoQuality.High
-                    ? "bv*+ba/b/bv*"
-                    : $"bv*[height<={PreferredHeight(quality)}]+ba/b[height<={PreferredHeight(quality)}]/bv*[height<={PreferredHeight(quality)}]/wv*");
-            SetOriginalVolume(volume);
-        }
+        if (ResolucoesDePlataforma.Suporta(url))
+            Command("set", "ytdl-format", FormatoDaPlataforma(quality, volume > 0));
+        if (volume > 0) SetOriginalVolume(volume);
         Command("loadfile", url);
+    }
+
+    private static string FormatoDaPlataforma(VideoQuality qualidade, bool comAudio)
+    {
+        static string Formato(string filtro, bool comAudio) => comAudio
+            ? $"bv{filtro}+ba/b{filtro}/bv*{filtro}"
+            : $"bv*{filtro}";
+
+        string automatico = $"{Formato($"[height<={PerformanceHeight}]", comAudio)}/wv*";
+        return ResolucaoDeVideo.Altura(qualidade) is int altura
+            ? $"{Formato($"[height={altura}]", comAudio)}/{automatico}"
+            : automatico;
     }
 
     private bool _audioEnabled;

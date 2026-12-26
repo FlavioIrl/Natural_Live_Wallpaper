@@ -1,0 +1,76 @@
+<UserControl x:Class="NaturalLifeWallpaper.CatalogoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="{StaticResource WindowTitleBarHeight}"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid Panel.ZIndex="-1" Grid.RowSpan="2" IsHitTestVisible="False">
+            <Border x:Name="CenarioDoCatalogo" Height="292" VerticalAlignment="Top" OpacityMask="{StaticResource CatalogSceneryMask}">
+
+                <Rectangle Fill="{StaticResource CatalogSceneryTintBrush}"/>
+            </Border>
+        </Grid>
+        <Grid Style="{StaticResource PageTransition}" Grid.Row="1" Margin="28,7,16,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="0,0,14,0">
+                <DockPanel Margin="0,0,0,16">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton Style="{StaticResource Nav}" GroupName="ModoDoCatalogo"
+                                     Content="Lives e vídeos" Tag="&#xE8FD;" IsChecked="True" Checked="AoAlterarModoDoCatalogo"/>
+                        <RadioButton x:Name="ModoPlaylistsDeClima" Style="{StaticResource Nav}" GroupName="ModoDoCatalogo"
+                                     Content="Playlists de clima" Tag="&#xE90B;" Checked="AoAlterarModoDoCatalogo"/>
+                    </StackPanel>
+                    <TextBlock Text="Catálogo" FontSize="36" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+
+                <DockPanel Margin="0,0,0,12">
+                    <Button x:Name="BotaoLimparFiltros" DockPanel.Dock="Right" Content="Limpar"
+                            Height="36" VerticalAlignment="Bottom" Margin="10,0,0,0"
+                            AutomationProperties.Name="Limpar filtros do catálogo" Click="AoClicarEmLimparFiltros"/>
+                    <StackPanel x:Name="PainelDeFiltros" DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                        <StackPanel Width="154" Margin="0,0,10,0">
+                            <TextBlock Text="Categoria" FontSize="12" Foreground="{StaticResource Muted}" Margin="2,0,0,4"/>
+                            <ComboBox x:Name="FiltroDeCategoria" Height="36" AutomationProperties.Name="Categoria"
+                                      SelectionChanged="AoAlterarFiltro"/>
+                        </StackPanel>
+                        <StackPanel Width="154">
+                            <TextBlock Text="Clima e horário" FontSize="12" Foreground="{StaticResource Muted}" Margin="2,0,0,4"/>
+                            <ComboBox x:Name="FiltroDeClima" Height="36" AutomationProperties.Name="Clima e horário"
+                                      SelectedIndex="0" SelectionChanged="AoAlterarFiltro">
+                                <ComboBoxItem Content="Qualquer condição"/>
+                                <ComboBoxItem Content="Chovendo"/>
+                                <ComboBoxItem Content="Com neve"/>
+                                <ComboBoxItem Content="De dia"/>
+                                <ComboBoxItem Content="De noite"/>
+                                <ComboBoxItem Content="Chuva ou nublado"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock x:Name="RotuloDaBusca" Text="Buscar câmera ou cidade" FontSize="12"
+                                   Foreground="{StaticResource Muted}" Margin="2,0,0,4"/>
+                        <TextBox x:Name="CampoDeBusca" Height="36"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=RotuloDaBusca}"
+                                 TextChanged="AoAlterarBusca"/>
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock x:Name="ContagemDeResultados" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,0,0,10"/>
+            </StackPanel>
+            <ScrollViewer x:Name="RolagemDoCatalogo" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                          ScrollChanged="AoRolarCatalogo">
+                <ItemsControl x:Name="LinhasDoCatalogo" ItemTemplate="{DynamicResource GalleryRowTemplate}"/>
+            </ScrollViewer>
+
+            <Canvas x:Name="SobreposicaoDoCartao" Grid.RowSpan="2" Panel.ZIndex="5"/>
+            <Rectangle x:Name="BordaSuperiorDoCatalogo" Grid.Row="1" VerticalAlignment="Top" Height="20" Margin="0,0,16,0"
+                       IsHitTestVisible="False" Opacity="0" Fill="{StaticResource GalleryTopEdgeBrush}"/>
+            <TextBlock x:Name="MensagemSemResultados" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,30" Text="Nenhuma categoria disponível."
+                       Foreground="{StaticResource Muted}" Visibility="Collapsed"/>
+        </Grid>
+    </Grid>
+</UserControl>

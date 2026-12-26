@@ -8,14 +8,14 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar 1.4.2 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.2/NaturalLifeWallpaper-1.4.2-win11-x64.exe)
-- [Baixar 1.4.2 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.2/NaturalLifeWallpaper-1.4.2-win10-x64.exe)
+- [Baixar 1.4.3 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.3/NaturalLifeWallpaper-1.4.3-win11-x64.exe)
+- [Baixar 1.4.3 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.3/NaturalLifeWallpaper-1.4.3-win10-x64.exe)
 
 Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases).
 
 ### Atualizações pelo aplicativo
 
-Nas versões com atualização integrada, o aplicativo consulta as Releases do GitHub ao abrir e a cada seis horas. Também é possível usar **Verificar atualizações** no menu da bandeja. **Mais tarde** adia o aviso daquela versão por 24 horas.
+Nas versões com atualização integrada, o aplicativo consulta as Releases do GitHub ao abrir e a cada seis horas. Use **Verificar atualizações** em **Configurações → Sistema** ou no menu da bandeja para consultar na hora. **Mais tarde** adia o aviso daquela versão por 24 horas.
 
 Ao escolher **Atualizar agora** em uma instalação normal, o aplicativo baixa o pacote para o seu Windows, verifica o tamanho e o SHA-256 publicado pelo GitHub e fecha. A instalação ocorre na mesma pasta, sem abrir o assistente, e o aplicativo reabre ao terminar. Favoritos, lives salvas, playlists e preferências ficam no AppData e são mantidos. Cópias abertas fora de uma instalação levam à página da Release.
 
@@ -62,7 +62,7 @@ Para atualizar o catálogo, edite `catalog.json` e publique as mudanças na bran
 - Para **adicionar** uma live, crie uma entrada com um `id` único, `name`, `category` e `url` HTTPS. Use uma entrada existente como modelo.
 - Para **trocar** uma transmissão, preserve o `id` e atualize a `url`. Favoritos e playlists continuam vinculados ao mesmo ID. O link novo é usado na próxima vez que a live for aberta.
 - Para **desativar** uma live, adicione `"enabled": false`. Ela sai do catálogo e das listas exibidas, mas suas referências salvas permanecem. Para reativá-la, remova `enabled` ou use `"enabled": true`.
-- Para **adicionar ou trocar uma capa**, publique um arquivo JPG ou PNG em `Assets/` e indique o caminho no campo `cover`, por exemplo `Assets/camera-cidade.jpg`. Use um nome de arquivo novo ao trocar uma imagem já incluída em um instalador.
+- Para **adicionar ou trocar uma capa**, publique um arquivo JPG ou PNG em `Assets/` e indique o caminho no campo `cover`, por exemplo `Assets/thumbnail_camera-da-cidade.jpg`. Use um nome de arquivo novo ao trocar uma imagem já incluída em um instalador.
 
 ![Catálogo do Natural Life Wallpaper com busca, filtros e categorias, sobre o wallpaper Esquilos e pássaros](docs/screenshots/catalogo.png)
 
@@ -70,7 +70,7 @@ Para atualizar o catálogo, edite `catalog.json` e publique as mudanças na bran
 
 ## Quando o YouTube pedir verificação
 
-Se uma live tocar no Firefox depois do login, mas continuar indisponível no wallpaper, experimente **Configurações → Conexão → Usar minha sessão do Firefox**. A opção vem desligada por padrão.
+Se uma live tocar no Firefox depois do login, mas continuar indisponível no wallpaper, experimente **Configurações → Sistema → Usar minha sessão do Firefox**. A opção vem desligada por padrão.
 
 ## Enviar feedback
 

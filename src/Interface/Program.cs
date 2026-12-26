@@ -126,7 +126,7 @@ public static class Program
         };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Source = new Uri("/NaturalLifeWallpaper;component/WallpaperTheme.xaml", UriKind.Relative)
+            Source = new Uri("/NaturalLifeWallpaper;component/src/Interface/WallpaperTheme.xaml", UriKind.Relative)
         });
         try
         {

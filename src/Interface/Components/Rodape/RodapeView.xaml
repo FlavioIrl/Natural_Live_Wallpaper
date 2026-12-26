@@ -1,0 +1,62 @@
+<UserControl x:Class="NaturalLifeWallpaper.RodapeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{StaticResource NavigationColumnWidth}"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="AvisoDeConexaoDoYouTube" Grid.Column="1"
+                Style="{StaticResource Panel}" Margin="19,0,19,10" Padding="14,10" Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Abrir configurações" Margin="16,0,0,0"
+                        VerticalAlignment="Center" Click="AoClicarEmAbrirConfiguracoesDoYouTube"/>
+                <TextBlock Text="Três lives do YouTube não conectaram. Pode ser um pedido de verificação ou outra falha de reprodução."
+                           AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <Border x:Name="AvisoDeAtualizacao" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="{StaticResource InputBrush}" BorderBrush="{StaticResource Line}"
+                        BorderThickness="0,0,0,1" Padding="19,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                            <Button x:Name="BotaoMaisTarde" Content="Mais tarde" Click="AoClicarEmMaisTarde"
+                                    Padding="10,5" Margin="0,0,6,0"/>
+                            <Button x:Name="BotaoAtualizarAgora" Content="Atualizar agora" Click="AoClicarEmAtualizarAgora"
+                                    Padding="10,5" Background="{StaticResource PrimaryActionBrush}" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <TextBlock x:Name="MensagemDaAtualizacao" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="AvisoDeRenderizacaoPorSoftware" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="{StaticResource GraphicsWarningBackgroundBrush}" BorderBrush="{StaticResource GraphicsWarningBorderBrush}" BorderThickness="0,0,0,1" Padding="19,8">
+                    <TextBlock x:Name="TextoDoAvisoDeRenderizacao" Foreground="{StaticResource GraphicsWarningTextBrush}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               Text="Falha na aceleração gráfica. O wallpaper está usando a CPU e pode consumir mais processamento."/>
+                </Border>
+                <DockPanel Margin="19,0,13,0" MinHeight="51">
+                <Button x:Name="BotaoParar" DockPanel.Dock="Right" Content="Parar wallpaper"
+                        VerticalAlignment="Center" Padding="10,4" IsEnabled="False" Click="AoClicarEmParar"/>
+                <StackPanel x:Name="ControlesDeQualidade" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock x:Name="TextoDaResolucao" Foreground="{StaticResource Accent}"
+                               VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <Button Content="Qualidade" Click="AoClicarEmQualidade" Padding="12,4"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="IndicadorDeReproducao" Width="8" Height="8" Fill="{StaticResource Muted}" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="NomeDaLiveEmReproducao" FontWeight="SemiBold" MaxWidth="210" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="TextoDoStatus" Foreground="{StaticResource Muted}"/>
+                </StackPanel>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
