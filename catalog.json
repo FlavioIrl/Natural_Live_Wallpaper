@@ -58,6 +58,7 @@
   },
   {
     "id": "aguias-big-bear-ninho",
+    "enabled": false,
     "name": "Águias-carecas · ninho",
     "category": "Natureza",
     "region": "Big Bear, Califórnia",
@@ -114,6 +115,7 @@
   },
   {
     "id": "strawberry-california",
+    "enabled": false,
     "snowDestination": true,
     "latitude": 38.198,
     "longitude": -120.01,
@@ -275,6 +277,7 @@
   },
   {
     "id": "whitehorse-aurora",
+    "enabled": false,
     "snowDestination": true,
     "latitude": 60.693,
     "longitude": -135.065,
@@ -526,6 +529,7 @@
   },
   {
     "id": "trem-noruega-outono-inverno",
+    "enabled": false,
     "name": "Trens da Noruega · vista da cabine",
     "category": "Trens",
     "region": "Noruega",
@@ -537,6 +541,7 @@
   },
   {
     "id": "los-angeles-skid-row-2",
+    "enabled": false,
     "name": "Skid Row · Weingart Center",
     "category": "Urbano",
     "region": "Estados Unidos",
