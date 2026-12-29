@@ -530,11 +530,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
         if (!IsSuspended && _player is not null) QueueFrame();
     }
 
-    public void SetLocationOverlay(WallpaperInfo? info)
+    public void SetOverlay(WallpaperInfo? info, bool mostrarSacadaJaponesa)
     {
         bool changed = false;
         foreach (WallpaperForm window in _windows)
-            changed |= window.SetLocationOverlay(info);
+            changed |= window.SetOverlay(info, mostrarSacadaJaponesa);
         if (changed && _d3d11 is not null && !IsSuspended)
         {
             _redrawFrame = true;

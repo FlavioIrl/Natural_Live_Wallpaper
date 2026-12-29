@@ -1091,5 +1091,57 @@
     "supports4K": true,
     "url": "https://www.youtube.com/watch?v=Sv9hcJ3k5h4",
     "timeZone": "Asia/Tokyo"
+  },
+  {
+    "id": "maunakea-vista-leste",
+    "name": "Maunakea · vista leste",
+    "category": "Espaço",
+    "region": "Havaí, Estados Unidos",
+    "description": "Vista do céu sobre Maunakea, a partir do Observatório Subaru. Créditos: NAOJ & Asahi Shimbun.",
+    "cover": "Assets/thumbnail_maunakea-vista-leste.jpg",
+    "supports4K": true,
+    "url": "https://www.youtube.com/watch?v=OVcVOJYXUsc",
+    "displayPrimary": "Maunakea",
+    "displaySecondary": "Vista leste · NAOJ & Asahi Shimbun",
+    "timeZone": "Pacific/Honolulu"
+  },
+  {
+    "id": "maunakea-vista-oeste",
+    "name": "Maunakea · vista oeste",
+    "category": "Espaço",
+    "region": "Havaí, Estados Unidos",
+    "description": "Vista do céu e dos observatórios de Maunakea, a partir do Telescópio Canadá–França–Havaí. Créditos: CFHT & Asahi Shimbun.",
+    "cover": "Assets/thumbnail_maunakea-vista-oeste.jpg",
+    "supports4K": true,
+    "url": "https://www.youtube.com/watch?v=Q3UhCgsWDw8",
+    "displayPrimary": "Maunakea",
+    "displaySecondary": "Vista oeste · CFHT & Asahi Shimbun",
+    "timeZone": "Pacific/Honolulu"
+  },
+  {
+    "id": "taoyuan-pista-norte",
+    "name": "Aeroporto de Taoyuan · pista norte",
+    "category": "Aviação",
+    "region": "Taiwan",
+    "description": "Pousos e decolagens na pista norte do Aeroporto Internacional de Taoyuan, vistos do mirante do Terminal 2.",
+    "cover": "Assets/thumbnail_aeroporto-de-taoyuan-pista-norte.jpg",
+    "supports4K": true,
+    "url": "https://www.youtube.com/watch?v=wWEnxWA7nnY",
+    "displayPrimary": "Taoyuan",
+    "displaySecondary": "Pista norte · Taiwan",
+    "timeZone": "Asia/Taipei"
+  },
+  {
+    "id": "sakurajima-vulcao",
+    "name": "Vulcão Sakurajima",
+    "category": "Montanhas",
+    "region": "Kagoshima, Japão",
+    "description": "Vista do vulcão ativo Sakurajima do outro lado da baía, a partir de Tarumizu.",
+    "cover": "Assets/thumbnail_vulcao-sakurajima.jpg",
+    "supports4K": true,
+    "url": "https://www.youtube.com/watch?v=NfR1Y-mYEtg",
+    "displayPrimary": "Sakurajima",
+    "displaySecondary": "Vista de Tarumizu · Kagoshima",
+    "timeZone": "Asia/Tokyo"
   }
 ]

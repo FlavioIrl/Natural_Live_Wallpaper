@@ -11,7 +11,7 @@ public partial class MainWindow
         bool Stabilize = false, bool ShowInfo = true,
         bool SmoothEdges = true, bool UseFirefoxSession = false,
         VideoQuality? Resolution = null, int FpsLimit = 0, bool AutoPause = true,
-        string Profile = "Custom", OpcoesDeVideo? Custom = null);
+        string Profile = "Custom", OpcoesDeVideo? Custom = null, bool ShowFujiBalcony = false);
 
     private string CaminhoDaSessao => Path.Combine(Path.GetDirectoryName(_caminhoDosFavoritos)!, "session.json");
     private PreferenciasDaSessao? _sessaoSalva;
@@ -66,6 +66,7 @@ public partial class MainWindow
         Configuracoes.SuavizarBordas = preferencias.SmoothEdges;
         Configuracoes.UsarSessaoDoFirefox = preferencias.UseFirefoxSession;
         Configuracoes.MostrarInformacoesDoWallpaper = preferencias.ShowInfo;
+        Configuracoes.MostrarSacadaJaponesa = preferencias.ShowFujiBalcony;
         RestaurarPerfil(preferencias);
         _sessaoSalva = preferencias;
         _idDaLiveSolicitada = preferencias.LiveId;
@@ -94,14 +95,11 @@ public partial class MainWindow
         Configuracoes.ResolucaoAlterada += AoAlterarQualidade;
         Configuracoes.SuavizacaoAlterada += AoAlterarSuavizacaoDeBordas;
         Configuracoes.PreferenciaDoFirefoxAlterada += AoAlterarPreferenciaDoFirefox;
-        Configuracoes.PreferenciaDeInformacoesAlterada += AoAlterarPreferenciaDaSessao;
         Configuracoes.EstabilizacaoAlterada += ReiniciarVideo;
         Configuracoes.DesempenhoAlterado += DesempenhoAlterado;
         _temporizador.Start();
         _ = AtualizarResolucoesDaLiveAsync(LiveDosDetalhes);
     }
-
-    private void AoAlterarPreferenciaDaSessao(object origem, RoutedEventArgs evento) => SalvarSessao();
 
     private void AoAlterarPreferenciaDoFirefox(object origem, RoutedEventArgs evento)
     {
@@ -184,7 +182,8 @@ public partial class MainWindow
             Configuracoes.Saturacao, Configuracoes.Estabilizar,
             Configuracoes.MostrarInformacoesDoWallpaper,
             Configuracoes.SuavizarBordas, Configuracoes.UsarSessaoDoFirefox,
-            qualidadePreferida, FpsSelecionado, Configuracoes.PausarQuandoCoberto, _perfil, _perfilPersonalizado);
+            qualidadePreferida, FpsSelecionado, Configuracoes.PausarQuandoCoberto, _perfil, _perfilPersonalizado,
+            Configuracoes.MostrarSacadaJaponesa);
         if (preferencias == _sessaoSalva) return;
 
         string arquivo = CaminhoDaSessao;

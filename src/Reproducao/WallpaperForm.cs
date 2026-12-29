@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
 
@@ -9,8 +9,9 @@ internal sealed class WallpaperForm : Form
 {
     private IntPtr _desktopHost;
     private WallpaperInfo? _overlay;
-    private Bitmap? _clockImage;
-    private Size _clockScreenSize;
+    private bool _mostrarSacadaJaponesa;
+    private Bitmap? _overlayImage;
+    private Size _overlayScreenSize;
     private Control? _videoSurface;
     private bool _isCovered;
     private readonly Bitmap? _cover;
@@ -170,14 +171,15 @@ internal sealed class WallpaperForm : Form
         public VideoSurface() => SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint, true);
     }
 
-    public bool SetLocationOverlay(WallpaperInfo? info)
+    public bool SetOverlay(WallpaperInfo? info, bool mostrarSacadaJaponesa)
     {
-        if (_overlay == info)
+        if (_overlay == info && _mostrarSacadaJaponesa == mostrarSacadaJaponesa)
             return false;
 
-        _clockImage?.Dispose();
-        _clockImage = null;
+        _overlayImage?.Dispose();
+        _overlayImage = null;
         _overlay = info;
+        _mostrarSacadaJaponesa = mostrarSacadaJaponesa;
         Invalidate();
         return true;
     }
@@ -213,12 +215,16 @@ internal sealed class WallpaperForm : Form
             if (_still is not null)
             {
                 e.Graphics.DrawImage(_still, FillBounds(_still.Size));
+                if (_mostrarSacadaJaponesa)
+                    DrawOverlay(e.Graphics);
                 return;
             }
             if (_cover is not null)
                 e.Graphics.DrawImage(_cover, FillBounds(_cover.Size));
             else
                 e.Graphics.Clear(ThemeColors.ForDrawing("WallpaperLoadingBackgroundColor"));
+            if (_mostrarSacadaJaponesa)
+                DrawOverlay(e.Graphics);
             DrawPlaybackStatus(e.Graphics);
             return;
         }
@@ -230,9 +236,14 @@ internal sealed class WallpaperForm : Form
             e.Graphics.DrawImage(frame, destination, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel);
         }
 
-        if (GetClockImage() is { } clock)
-            e.Graphics.DrawImageUnscaled(clock, (ClientSize.Width - clock.Width) / 2,
-                (ClientSize.Height - clock.Height) / 2);
+        DrawOverlay(e.Graphics);
+    }
+
+    private void DrawOverlay(Graphics graphics)
+    {
+        if (GetOverlayImage() is { } overlay)
+            graphics.DrawImageUnscaled(overlay, (ClientSize.Width - overlay.Width) / 2,
+                (ClientSize.Height - overlay.Height) / 2);
     }
 
     private void DrawPlaybackStatus(Graphics graphics)
@@ -259,24 +270,28 @@ internal sealed class WallpaperForm : Form
         return new Rectangle((ClientSize.Width - width) / 2, (ClientSize.Height - height) / 2, width, height);
     }
 
-    internal Bitmap? GetClockImage()
+    internal Bitmap? GetOverlayImage()
     {
-        if (_overlay is not { } info) return null;
-        if (_clockImage is null || _clockScreenSize != ClientSize)
+        if ((_overlay is null && !_mostrarSacadaJaponesa) || ClientSize.Width <= 0 || ClientSize.Height <= 0)
+            return null;
+
+        if (_overlayImage is null || _overlayScreenSize != ClientSize)
         {
-            var replacement = WeatherPanel.RenderClock(info, ClientSize);
-            _clockImage?.Dispose();
-            _clockImage = replacement;
-            _clockScreenSize = ClientSize;
+            var replacement = _mostrarSacadaJaponesa
+                ? SacadaDoFuji.Renderizar(ClientSize, _overlay)
+                : WeatherPanel.RenderClock(_overlay!, ClientSize);
+            _overlayImage?.Dispose();
+            _overlayImage = replacement;
+            _overlayScreenSize = ClientSize;
         }
-        return _clockImage;
+        return _overlayImage;
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            _clockImage?.Dispose();
+            _overlayImage?.Dispose();
         }
         base.Dispose(disposing);
     }

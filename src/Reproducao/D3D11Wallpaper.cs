@@ -151,7 +151,7 @@ internal sealed class D3D11Wallpaper : IDisposable
         _device?.Dispose();
     }
 
-    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Clock, Vector4 Smoothing);
+    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Overlay, Vector4 Smoothing);
 
     private sealed class Output : IDisposable
     {
@@ -162,8 +162,8 @@ internal sealed class D3D11Wallpaper : IDisposable
         private IDCompositionTarget? _compositionTarget;
         private IDCompositionVisual? _visual;
         private ID3D11RenderTargetView? _target;
-        private ID3D11ShaderResourceView? _clockView;
-        private Bitmap? _clockImage;
+        private ID3D11ShaderResourceView? _overlayView;
+        private Bitmap? _overlayImage;
         private Size _size;
 
         public Output(ID3D11Device device, IDXGIFactory2 factory, WallpaperForm window)
@@ -228,24 +228,24 @@ internal sealed class D3D11Wallpaper : IDisposable
                 _target = _device.CreateRenderTargetView(buffer);
             }
 
-            var clock = _window.GetClockImage();
-            if (!ReferenceEquals(clock, _clockImage))
+            var overlay = _window.GetOverlayImage();
+            if (!ReferenceEquals(overlay, _overlayImage))
             {
-                _clockView?.Dispose();
-                _clockView = null;
-                if (clock is not null)
+                _overlayView?.Dispose();
+                _overlayView = null;
+                if (overlay is not null)
                 {
-                    var data = clock.LockBits(new Rectangle(Point.Empty, clock.Size), ImageLockMode.ReadOnly,
+                    var data = overlay.LockBits(new Rectangle(Point.Empty, overlay.Size), ImageLockMode.ReadOnly,
                         System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                     try
                     {
-                        using var texture = _device.CreateTexture2D(Texture(clock.Size, BindFlags.ShaderResource),
+                        using var texture = _device.CreateTexture2D(Texture(overlay.Size, BindFlags.ShaderResource),
                             new SubresourceData(data.Scan0, (uint)data.Stride, 0));
-                        _clockView = _device.CreateShaderResourceView(texture);
+                        _overlayView = _device.CreateShaderResourceView(texture);
                     }
-                    finally { clock.UnlockBits(data); }
+                    finally { overlay.UnlockBits(data); }
                 }
-                _clockImage = clock;
+                _overlayImage = overlay;
             }
 
             float scale = Math.Max((float)size.Width / source.Width, (float)size.Height / source.Height);
@@ -254,13 +254,13 @@ internal sealed class D3D11Wallpaper : IDisposable
             var settings = new Constants(
                 new Vector4(cropX, cropY, (1 - cropX) / 2, (1 - cropY) / 2),
                 new Vector4(1 + color.Contrast / 100f, 1 + color.Saturation / 100f, color.Brightness / 100f, 0),
-                clock is null ? Vector4.Zero : new Vector4((size.Width - clock.Width) / 2,
-                    (size.Height - clock.Height) / 2, clock.Width, clock.Height),
+                overlay is null ? Vector4.Zero : new Vector4((size.Width - overlay.Width) / 2,
+                    (size.Height - overlay.Height) / 2, overlay.Width, overlay.Height),
                 new Vector4(0.5f / source.Width, 0.5f / source.Height,
                     smoothEdges ? Math.Clamp(scale - 1f, 0f, 1f) : 0f, 0f));
 
             context.UpdateSubresource(in settings, constants);
-            context.PSSetShaderResource(1, _clockView!);
+            context.PSSetShaderResource(1, _overlayView!);
             context.RSSetViewport(0, 0, size.Width, size.Height);
             context.OMSetRenderTargets(_target);
             context.Draw(3, 0);
@@ -275,7 +275,7 @@ internal sealed class D3D11Wallpaper : IDisposable
         public void Dispose()
         {
             _window.ShowVideoSurface(false);
-            _clockView?.Dispose();
+            _overlayView?.Dispose();
             _target?.Dispose();
             _visual?.Dispose();
             _compositionTarget?.Dispose();
@@ -286,12 +286,12 @@ internal sealed class D3D11Wallpaper : IDisposable
 
     private const string Shader = """
         Texture2D video : register(t0);
-        Texture2D clock : register(t1);
+        Texture2D overlay : register(t1);
         SamplerState linearClamp : register(s0);
         cbuffer Settings : register(b0) {
             float4 crop;
             float4 color;
-            float4 clockBounds;
+            float4 overlayBounds;
             float4 smoothing;
         };
         static const float3 lumaWeights = float3(0.2126, 0.7152, 0.0722);
@@ -327,10 +327,10 @@ internal sealed class D3D11Wallpaper : IDisposable
             }
             float luminance = dot(rgb, lumaWeights);
             rgb = saturate((lerp(luminance.xxx, rgb, color.y) - 0.5) * color.x + 0.5 + color.z);
-            int2 pixel = int2(input.position.xy) - int2(clockBounds.xy);
-            if (all(pixel >= 0) && all(pixel < int2(clockBounds.zw))) {
-                float4 glyph = clock.Load(int3(pixel, 0));
-                rgb = rgb * (1 - glyph.a) + glyph.rgb;
+            int2 pixel = int2(input.position.xy) - int2(overlayBounds.xy);
+            if (all(pixel >= 0) && all(pixel < int2(overlayBounds.zw))) {
+                float4 layer = overlay.Load(int3(pixel, 0));
+                rgb = rgb * (1 - layer.a) + layer.rgb;
             }
             return float4(rgb, 1);
         }

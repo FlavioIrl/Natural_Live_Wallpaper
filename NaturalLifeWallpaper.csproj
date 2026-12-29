@@ -21,6 +21,7 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <EmbeddedResource Include="Assets\montanha.ico" LogicalName="NaturalLifeWallpaper.Montanha.ico" />
+    <EmbeddedResource Include="Assets\Temas\sacada_monte_fuji.png" LogicalName="NaturalLifeWallpaper.SacadaMonteFuji.png" />
     <None Update="libs\libmpv-2.dll" TargetPath="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="catalog.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\*.png" CopyToOutputDirectory="PreserveNewest" />

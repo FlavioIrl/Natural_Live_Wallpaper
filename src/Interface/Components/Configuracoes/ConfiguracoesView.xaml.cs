@@ -12,8 +12,8 @@ public partial class ConfiguracoesView : UserControl
     private bool _suprimindoEventoDeResolucao;
     private readonly (VideoQuality Qualidade, string Rotulo)[] _todasAsOpcoesDeResolucao;
     internal event SelectionChangedEventHandler? PerfilAlterado, ResolucaoAlterada;
-    internal event RoutedEventHandler? DesempenhoAlterado, EstabilizacaoAlterada, SuavizacaoAlterada, PreferenciaDoFirefoxAlterada, PreferenciaDeInformacoesAlterada;
-    internal event RoutedEventHandler? RestauracaoDeVideoSolicitada, VerificacaoDeAtualizacoesSolicitada, ExibicaoDeInformacoesAlterada;
+    internal event RoutedEventHandler? DesempenhoAlterado, EstabilizacaoAlterada, SuavizacaoAlterada, PreferenciaDoFirefoxAlterada;
+    internal event RoutedEventHandler? RestauracaoDeVideoSolicitada, VerificacaoDeAtualizacoesSolicitada, SobreposicaoDoWallpaperAlterada;
     internal event Action<bool>? AlteracaoDaInicializacaoSolicitada;
     internal event EventHandler? ImagemAlterada, MisturaDeAudioAlterada, VolumeOriginalAlterado;
     internal event EventHandler? AudioCompartilhadoAlterado, SonsAmbientesAlterados, RestauracaoDoAudioSolicitada;
@@ -35,8 +35,6 @@ public partial class ConfiguracoesView : UserControl
         CaixaSuavizarBordas.Unchecked += (origem, evento) => SuavizacaoAlterada?.Invoke(origem, evento);
         CaixaUsarSessaoDoFirefox.Checked += (origem, evento) => PreferenciaDoFirefoxAlterada?.Invoke(origem, evento);
         CaixaUsarSessaoDoFirefox.Unchecked += (origem, evento) => PreferenciaDoFirefoxAlterada?.Invoke(origem, evento);
-        CaixaMostrarInformacoes.Checked += (origem, evento) => PreferenciaDeInformacoesAlterada?.Invoke(origem, evento);
-        CaixaMostrarInformacoes.Unchecked += (origem, evento) => PreferenciaDeInformacoesAlterada?.Invoke(origem, evento);
 
         CaixaAudioCompartilhado.Click += (_, _) => AudioCompartilhadoAlterado?.Invoke(this, EventArgs.Empty);
         ControleVolumeOriginal.ValueChanged += (_, _) => VolumeOriginalAlterado?.Invoke(this, EventArgs.Empty);
@@ -105,6 +103,7 @@ public partial class ConfiguracoesView : UserControl
     internal bool SuavizarBordas { get => CaixaSuavizarBordas.IsChecked == true; set => CaixaSuavizarBordas.IsChecked = value; }
     internal bool UsarSessaoDoFirefox { get => CaixaUsarSessaoDoFirefox.IsChecked == true; set => CaixaUsarSessaoDoFirefox.IsChecked = value; }
     internal bool MostrarInformacoesDoWallpaper { get => CaixaMostrarInformacoes.IsChecked == true; set => CaixaMostrarInformacoes.IsChecked = value; }
+    internal bool MostrarSacadaJaponesa { get => CaixaMostrarSacadaJaponesa.IsChecked == true; set => CaixaMostrarSacadaJaponesa.IsChecked = value; }
     internal int Brilho { get => (int)ControleBrilho.Value; set => ControleBrilho.Value = value; }
     internal int Contraste { get => (int)ControleContraste.Value; set => ControleContraste.Value = value; }
     internal int Saturacao { get => (int)ControleSaturacao.Value; set => ControleSaturacao.Value = value; }
@@ -220,5 +219,5 @@ public partial class ConfiguracoesView : UserControl
     private void AoClicarEmVerificarAtualizacoes(object origem, RoutedEventArgs evento) => VerificacaoDeAtualizacoesSolicitada?.Invoke(origem, evento);
     private void AoClicarEmIniciarComWindows(object origem, RoutedEventArgs evento) =>
         AlteracaoDaInicializacaoSolicitada?.Invoke(IniciarComWindows.IsChecked == true);
-    private void AoAlterarInformacoesDoWallpaper(object origem, RoutedEventArgs evento) => ExibicaoDeInformacoesAlterada?.Invoke(origem, evento);
+    private void AoAlterarSobreposicaoDoWallpaper(object origem, RoutedEventArgs evento) => SobreposicaoDoWallpaperAlterada?.Invoke(origem, evento);
 }

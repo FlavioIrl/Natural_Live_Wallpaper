@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         Configuracoes.ImagemAlterada += (_, _) => AplicarPreferenciaDeImagem();
         Configuracoes.RestauracaoDeVideoSolicitada += AoClicarEmRestaurarVideo;
         Configuracoes.VerificacaoDeAtualizacoesSolicitada += AoClicarEmVerificarAtualizacoes;
-        Configuracoes.ExibicaoDeInformacoesAlterada += AoAlterarInformacoesDoWallpaper;
+        Configuracoes.SobreposicaoDoWallpaperAlterada += AoAlterarSobreposicaoDoWallpaper;
         Configuracoes.AlteracaoDaInicializacaoSolicitada += DefinirInicializacaoComWindows;
         CarregarPreferenciaDeInicializacao();
         Inicio.SelecaoAlterada += (_, _) => AtualizarSelecaoDoInicio();
@@ -249,10 +249,10 @@ public partial class MainWindow : Window
         AtualizarPlaylistDeClima();
     }
 
-    private void AoAlterarInformacoesDoWallpaper(object origem, RoutedEventArgs evento)
+    private void AoAlterarSobreposicaoDoWallpaper(object origem, RoutedEventArgs evento)
     {
-        if (_sessaoDoWallpaper is not null)
-            AtualizarDadosDeLocalizacao();
+        AtualizarDadosDeLocalizacao();
+        SalvarSessao();
     }
 
     private void AtualizarDadosDeLocalizacao()
@@ -274,11 +274,13 @@ public partial class MainWindow : Window
 
         try
         {
-            _sessaoDoWallpaper.SetLocationOverlay(informacoes);
+            bool mostrarSacada = Configuracoes.MostrarSacadaJaponesa
+                && live.Id is "fuji-kawaguchi-teleferico" or "sakurajima-vulcao";
+            _sessaoDoWallpaper.SetOverlay(informacoes, mostrarSacada);
         }
         catch (InvalidOperationException)
         {
-            Rodape.MensagemDeStatus = "Não foi possível exibir as informações sobre o wallpaper";
+            Rodape.MensagemDeStatus = "Não foi possível exibir a sobreposição do wallpaper";
         }
     }
 
