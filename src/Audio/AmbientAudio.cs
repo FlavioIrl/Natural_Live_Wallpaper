@@ -1,74 +1,40 @@
-using System.IO;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
-using NVorbis;
 
 namespace NaturalLifeWallpaper;
 
 internal sealed class AmbientAudio : ISampleProvider, IDisposable
 {
     private static readonly string[] Names = ["rain", "wind", "waves", "birds", "city", "train", "fireplace", "coffee-shop", "storm", "summer-night", "stream", "owl", "window-rain", "blizzard", "leaves", "espresso", "factory", "near-traffic", "lofi"];
-    private readonly Loop?[] readers = new Loop?[Names.Length];
+    private readonly CanalDeAmbiente?[] readers = new CanalDeAmbiente?[Names.Length];
     private readonly float[] gains = new float[Names.Length];
     private readonly object gate = new();
     private float[] scratch = [];
     private WaveOutEvent? output;
     private static readonly float[] Balance = [1.2f, .82f, 1f, 1.8f, .9f, 1.8f, 3.5f, .48f, .55f, 1.15f, 4f, 1.05f, .24f, .11f, 2f, .58f, 1.55f, .47f, 1f];
     private int[] levels = new int[Names.Length];
-    public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
+    private float masterGain = 1f;
+    public WaveFormat WaveFormat => CanalDeAmbiente.Formato;
 
-    private sealed class Loop : ISampleProvider, IDisposable
-    {
-        private readonly VorbisReader reader;
-        public WaveFormat WaveFormat { get; }
-        public ISampleProvider Source { get; }
-
-        public Loop(string path)
-        {
-            reader = new VorbisReader(path);
-            WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(reader.SampleRate, reader.Channels);
-            ISampleProvider stereo = reader.Channels == 1 ? new MonoToStereoSampleProvider(this) : this;
-            Source = reader.SampleRate == 44100 ? stereo : new WdlResamplingSampleProvider(stereo, 44100);
-        }
-
-        public int Read(float[] buffer, int offset, int count)
-        {
-            int filled = 0;
-            while (filled < count)
-            {
-                int n = reader.ReadSamples(buffer, offset + filled, count - filled);
-                if (n == 0)
-                {
-                    reader.SamplePosition = 0;
-                    n = reader.ReadSamples(buffer, offset + filled, count - filled);
-                    if (n == 0) break;
-                }
-                filled += n;
-            }
-            return filled;
-        }
-
-        public void Dispose() => reader.Dispose();
-    }
-
-    public void Play(int[] values)
+    public void Play(int[] values, int volume)
     {
         if (output?.PlaybackState != PlaybackState.Playing) Dispose();
-        SetLevels(values);
+        SetLevels(values, volume);
         if (output != null) return;
         output = new WaveOutEvent { DesiredLatency = 150 };
         output.Init(new SampleToWaveProvider16(this));
         output.Play();
     }
 
-    internal void SetLevels(int[] values)
+    private void SetLevels(int[] values, int volume)
     {
         lock (gate)
         {
             for (int i = 0; i < Names.Length; i++)
                 if (values[i] > 0)
-                    readers[i] ??= new Loop(Path.Combine(AppContext.BaseDirectory, "Assets", Names[i] + ".ogg"));
+                    readers[i] ??= new CanalDeAmbiente(Names[i]);
             levels = values;
+            masterGain = volume / 100f;
         }
     }
 
@@ -94,7 +60,7 @@ internal sealed class AmbientAudio : ISampleProvider, IDisposable
             for (int i = 0; i < readers.Length; i++)
             {
                 if (readers[i] is not { } reader) continue;
-                float target = levels[i] * Balance[i] * .005f;
+                float target = levels[i] * Balance[i] * .005f * masterGain;
                 if (target == 0 && gains[i] < .0001f)
                 {
                     reader.Dispose();
@@ -102,7 +68,7 @@ internal sealed class AmbientAudio : ISampleProvider, IDisposable
                     gains[i] = 0;
                     continue;
                 }
-                int filled = reader.Source.Read(scratch, 0, count);
+                int filled = reader.Read(scratch, 0, count);
                 float gain = gains[i];
                 for (int j = 0; j < filled; j++)
                 {

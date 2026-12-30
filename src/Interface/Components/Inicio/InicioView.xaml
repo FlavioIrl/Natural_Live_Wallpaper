@@ -1,15 +1,105 @@
 <UserControl x:Class="NaturalLifeWallpaper.InicioView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SecaoDaLive" TargetType="Expander">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <Border BorderBrush="{StaticResource LiveDetailsSectionBorderBrush}" BorderThickness="1" CornerRadius="10"
+                                Background="{StaticResource LiveDetailsSectionBrush}">
+                            <StackPanel>
+                                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                              AutomationProperties.Name="{TemplateBinding Header}" Cursor="Hand">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="FundoDoCabecalho" Background="{StaticResource LiveDetailsHeaderBrush}"
+                                                    BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Padding="9,5">
+                                                <DockPanel>
+                                                    <Path x:Name="Seta" DockPanel.Dock="Right" Width="8" Height="5"
+                                                          Data="M0,0 L4,4 L8,0" Stroke="{StaticResource Muted}" StrokeThickness="1.5"
+                                                          Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Expander}}"
+                                                               FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Muted}"
+                                                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}"
+                                                               Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"
+                                                               TextWrapping="Wrap"/>
+                                                </DockPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Seta" Property="Data" Value="M0,4 L4,0 L8,4"/>
+                                                    <Setter TargetName="FundoDoCabecalho" Property="CornerRadius" Value="9,9,0,0"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="FundoDoCabecalho" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="FundoDoCabecalho" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ContentPresenter x:Name="ConteudoDaSecao" ContentSource="Content"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                                  TextElement.FontFamily="{TemplateBinding FontFamily}"
+                                                  Margin="9,7,9,8" Visibility="Collapsed">
+                                    <ContentPresenter.LayoutTransform>
+                                        <ScaleTransform/>
+                                    </ContentPresenter.LayoutTransform>
+                                </ContentPresenter>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ConteudoDaSecao" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsExpanded, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <MultiDataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard FillBehavior="Stop">
+                                            <DoubleAnimation Storyboard.TargetName="ConteudoDaSecao"
+                                                             Storyboard.TargetProperty="(FrameworkElement.LayoutTransform).(ScaleTransform.ScaleY)"
+                                                             From=".08" To="1" Duration="0:0:0.20">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="ConteudoDaSecao" Storyboard.TargetProperty="Opacity"
+                                                             From="0" To="1" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiDataTrigger.EnterActions>
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid Style="{StaticResource PageTransition}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition x:Name="ColunaDeDetalhes" Width="285"/>
         </Grid.ColumnDefinitions>
-        <Border x:Name="PainelDeDetalhes" Grid.Column="1" Style="{StaticResource Panel}" Padding="14">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <Grid Height="124">
+        <Border x:Name="PainelDeDetalhes" Grid.Column="1" Style="{StaticResource Panel}"
+                Background="{StaticResource LiveDetailsBackgroundBrush}" Padding="14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MaxHeight="124"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid ClipToBounds="True">
                     <Border x:Name="FotoDaLive" CornerRadius="9"/>
                     <Border x:Name="SeloDeTransmissao" Background="{StaticResource StreamBadgeBackgroundBrush}" CornerRadius="8" Padding="7,3"
                             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
@@ -19,6 +109,7 @@
                             Background="{StaticResource FavoriteButtonBackgroundBrush}" FontFamily="Segoe UI Symbol" FontSize="15"
                             Width="44" Height="36" Padding="0" Margin="8"/>
                 </Grid>
+                <StackPanel Grid.Row="1">
                 <StackPanel x:Name="PainelDeReproducaoDaPlaylist" Visibility="Collapsed" Margin="0,12,0,4">
                     <TextBlock x:Name="NomeDaPlaylistEmReproducao" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock x:Name="LiveAtualDaPlaylist" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -104,7 +195,7 @@
                         <TextBlock x:Name="TextoAplicarWallpaper" Text="Aplicar wallpaper"/>
                     </Button>
                 </DockPanel>
-                <Button Margin="0,12,0,0" Click="AoClicarEmQualidade" Content="Qualidade e imagem"/>
+                <Button Margin="0,8,0,0" Click="AoClicarEmQualidade" Content="Qualidade"/>
                 <Button x:Name="BotaoSalvarEmPlaylist" Margin="0,8,0,0" Click="AoClicarEmSalvarEmPlaylist"
                         AutomationProperties.Name="Playlists da live" ToolTip="Adicionar a uma playlist">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -112,8 +203,88 @@
                         <TextBlock Text="Salvar em playlist"/>
                     </StackPanel>
                 </Button>
-            </StackPanel>
-            </ScrollViewer>
+                <Expander x:Name="SecaoDeHorario" Header="Horário" Tag="&#xE121;" Style="{StaticResource SecaoDaLive}"
+                          Expanded="AoExpandirOpcao" Visibility="Collapsed">
+                    <StackPanel>
+                        <UniformGrid Columns="2">
+                            <RadioButton x:Name="HorarioAoVivo" Content="Ao vivo" GroupName="HorarioDaLive"
+                                         IsChecked="True" Margin="0,0,2,0" Style="{StaticResource ModoDoHorario}" Checked="AoEditarHorario"/>
+                            <RadioButton x:Name="HorarioEscolhido" Content="Escolher horário" GroupName="HorarioDaLive"
+                                         Margin="2,0,0,0" Style="{StaticResource ModoDoHorario}" Checked="AoEditarHorario"/>
+                        </UniformGrid>
+                        <DockPanel Margin="0,6,0,0">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=HorarioEscolhido}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBox x:Name="CampoHorarioDaLive" DockPanel.Dock="Left" Text="00:00"
+                                     Style="{StaticResource CampoDeHorario}" Margin="0,0,8,0" TextChanged="AoEditarHorario"
+                                     AutomationProperties.Name="Horário da transmissão no formato HH:mm"/>
+                            <TextBlock x:Name="FusoDoHorarioDaLive" Foreground="{StaticResource Muted}"
+                                       FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Button Content="Aplicar horário" Click="AoAplicarHorario" Margin="0,6,0,0" Padding="6,4"
+                                Background="{StaticResource LiveDetailsHeaderBrush}"/>
+                        <TextBlock x:Name="AvisoDoHorarioDaLive" Foreground="{StaticResource NoticeTextBrush}"
+                                   FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="SecaoDeSons" Header="Sons" Tag="&#xE767;" Style="{StaticResource SecaoDaLive}" Expanded="AoExpandirOpcao">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=VolumeDaLive, StringFormat={}{0:0}%}" Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="Áudio da live"/>
+                        </DockPanel>
+                        <Slider x:Name="VolumeDaLive" Minimum="0" Maximum="100" IsMoveToPointEnabled="True"
+                                AutomationProperties.Name="Áudio da live" ToolTipService.ShowOnDisabled="True"
+                                ValueChanged="AoAlterarVolumeDaLive"/>
+                        <DockPanel Margin="0,4,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=VolumeDoAmbiente, StringFormat={}{0:0}%}" Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="Sons ambientes"/>
+                        </DockPanel>
+                        <Slider x:Name="VolumeDoAmbiente" Minimum="0" Maximum="100" IsMoveToPointEnabled="True"
+                                AutomationProperties.Name="Volume geral dos sons ambientes" ValueChanged="AoAlterarVolumeDoAmbiente"/>
+                        <Button Content="Configurações de som" Click="AoAbrirConfiguracoesDeSom" Margin="0,5,0,0" Padding="6,4"/>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="SecaoDeImagem" Header="Imagem" Tag="&#xEB9F;" Style="{StaticResource SecaoDaLive}" Expanded="AoExpandirOpcao">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Bottom" Content="Restaurar imagem" Click="AoRestaurarImagem"
+                                Margin="0,5,0,0" Padding="6,4"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="73"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="29"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="24"/>
+                                <RowDefinition Height="24"/>
+                                <RowDefinition Height="24"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Brilho" VerticalAlignment="Center"/>
+                            <Slider x:Name="BrilhoDaLive" Grid.Column="1" IsMoveToPointEnabled="True"
+                                    ValueChanged="AoAlterarImagem" AutomationProperties.Name="Brilho"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=BrilhoDaLive}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="1" Text="Contraste" VerticalAlignment="Center"/>
+                            <Slider x:Name="ContrasteDaLive" Grid.Row="1" Grid.Column="1" IsMoveToPointEnabled="True" Value="5"
+                                    ValueChanged="AoAlterarImagem" AutomationProperties.Name="Contraste"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=ContrasteDaLive}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="2" Text="Saturação" VerticalAlignment="Center"/>
+                            <Slider x:Name="SaturacaoDaLive" Grid.Row="2" Grid.Column="1" IsMoveToPointEnabled="True" Value="5"
+                                    ValueChanged="AoAlterarImagem" AutomationProperties.Name="Saturação"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Value, ElementName=SaturacaoDaLive}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </DockPanel>
+                </Expander>
+                </StackPanel>
+            </Grid>
         </Border>
 
         <Grid Margin="0,0,15,0">

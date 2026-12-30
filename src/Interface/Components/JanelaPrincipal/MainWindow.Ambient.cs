@@ -10,6 +10,7 @@ public partial class MainWindow
     {
         public bool Shared { get; init; }
         public Dictionary<string,int> OriginalVolumes { get; init; } = new();
+        public int AmbientVolume { get; init; } = 100;
     }
     private const string ChaveDoAudioCompartilhado = "$shared";
     private string ChaveDaMistura(CatalogItem live) => _ajustesDeAudio.Shared ? ChaveDoAudioCompartilhado : live.Id;
@@ -84,20 +85,18 @@ public partial class MainWindow
         Configuracoes.VolumeOriginalAlterado += (_, _) =>
         {
             if (_carregandoMistura || _liveDoWallpaper is not { } live) return;
-            _ajustesDeAudio.OriginalVolumes[ChaveDaMistura(live)] = Configuracoes.VolumeDaTransmissao;
-            AgendarSalvamentoDoAudio();
-            AplicarVolumeOriginal();
+            DefinirVolumeOriginal(live, Configuracoes.VolumeDaTransmissao);
         };
+        Inicio.VolumeDaLiveAlterado += volume =>
+        {
+            if (LiveDosDetalhes is { } live) DefinirVolumeOriginal(live, volume);
+        };
+        Inicio.VolumeDoAmbienteAlterado += volume => DefinirVolumeAmbiente(volume > 0,
+            volume > 0 ? volume : _ajustesDeAudio.AmbientVolume);
         _temporizadorDeSalvamentoDoAudio.Tick += (_, _) => SalvarAjustesDeAudioPendentes();
         Configuracoes.MisturaDeAudioAlterada += (_, _) => AlterarAudioAmbiente();
         Configuracoes.SonsAmbientesAlterados += (_, _) =>
-        {
-            _audioFalhou = false;
-            Configuracoes.ExibirErroDeAudio("");
-            _ajustesDeAudio = _ajustesDeAudio with { Enabled = Configuracoes.SonsAmbientesAtivos };
-            AgendarSalvamentoDoAudio();
-            AtualizarAudioAmbiente(_sessaoDoWallpaper?.GetVideoResolution() != null);
-        };
+            DefinirVolumeAmbiente(Configuracoes.SonsAmbientesAtivos, _ajustesDeAudio.AmbientVolume);
         Configuracoes.RestauracaoDoAudioSolicitada += (_, _) =>
         {
             if (_liveDoWallpaper is not { } live) return;
@@ -133,6 +132,41 @@ public partial class MainWindow
     {
         _sessaoDoWallpaper?.SetOriginalVolume(Configuracoes.VolumeDaTransmissao);
         AtualizarEstadoDoAudioOriginal();
+        AtualizarVolumesDoInicio();
+    }
+
+    private void DefinirVolumeOriginal(CatalogItem live, int volume)
+    {
+        string chave = ChaveDaMistura(live);
+        _ajustesDeAudio.OriginalVolumes[chave] = volume;
+        if (_liveDoWallpaper is { } atual && ChaveDaMistura(atual) == chave)
+        {
+            _carregandoMistura = true;
+            Configuracoes.VolumeDaTransmissao = volume;
+            _carregandoMistura = false;
+            AplicarVolumeOriginal();
+        }
+        AgendarSalvamentoDoAudio();
+    }
+
+    private void DefinirVolumeAmbiente(bool ativo, int volume)
+    {
+        _audioFalhou = false;
+        Configuracoes.ExibirErroDeAudio("");
+        Configuracoes.SonsAmbientesAtivos = ativo;
+        _ajustesDeAudio = _ajustesDeAudio with { Enabled = ativo, AmbientVolume = Math.Clamp(volume, 1, 100) };
+        AgendarSalvamentoDoAudio();
+        AtualizarVolumesDoInicio();
+        AtualizarAudioAmbiente(_sessaoDoWallpaper?.GetVideoResolution() != null);
+    }
+
+    private void AtualizarVolumesDoInicio()
+    {
+        if (LiveDosDetalhes is not { } live) return;
+        int original = Math.Clamp(_ajustesDeAudio.OriginalVolumes.GetValueOrDefault(ChaveDaMistura(live)), 0, 100);
+        int ambiente = _ajustesDeAudio.Enabled ? Math.Clamp(_ajustesDeAudio.AmbientVolume, 1, 100) : 0;
+        bool originalDisponivel = live.Id != _liveDoWallpaper?.Id || _sessaoDoWallpaper?.UsesSegmentedVideo != true;
+        Inicio.ExibirVolumes(original, ambiente, originalDisponivel);
     }
 
     private void AtualizarEstadoDoAudioOriginal()
@@ -159,7 +193,7 @@ public partial class MainWindow
         }
         var mistura = Configuracoes.LerMisturaDeAudio();
         if (mistura.All(volume => volume == 0)) { _audio.Dispose(); return; }
-        try { _audio.Play(mistura); }
+        try { _audio.Play(mistura, Math.Clamp(_ajustesDeAudio.AmbientVolume, 1, 100)); }
         catch (Exception)
         {
             _audio.Dispose();

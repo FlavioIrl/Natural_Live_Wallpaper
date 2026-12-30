@@ -1,5 +1,5 @@
 Gravações do Freesound editadas por Porrumentzio e gravações do SoundBible via Blanket.
-Arquivos Ogg utilizados sem alterações. Volume e mistura ajustados durante a reprodução.
+Arquivos Ogg de terceiros utilizados sem alterações. Volume e mistura ajustados durante a reprodução.
 https://github.com/rafaelmardojai/blanket/blob/89a0c289efc2fb3a6c0f302166011fb90798211e/SOUNDS_LICENSING.md
 
 Chuva — rain ambience, alex36917 (CC BY 4.0)
@@ -50,3 +50,6 @@ Trânsito próximo — traffic light street or boulevard pass close CA, USA.flac
 https://freesound.org/people/kyles/sounds/453612/
 
 Lo-fi instrumental — composição original criada para o Natural Life Wallpaper, sem samples externos.
+
+Variações de chuva, vento e pássaros — áudios ambiente gerados com OpenAI Sound para o Natural Life Wallpaper.
+Os arquivos rain-a.ogg, rain-b.ogg, wind-a.ogg, wind-b.ogg, birds-a.ogg e birds-b.ogg foram recortados e tiveram seus volumes ajustados.

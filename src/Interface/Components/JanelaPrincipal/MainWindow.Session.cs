@@ -11,7 +11,8 @@ public partial class MainWindow
         bool Stabilize = false, bool ShowInfo = true,
         bool SmoothEdges = true, bool UseFirefoxSession = false,
         VideoQuality? Resolution = null, int FpsLimit = 0, bool AutoPause = true,
-        string Profile = "Custom", OpcoesDeVideo? Custom = null, bool ShowFujiBalcony = false);
+        string Profile = "Custom", OpcoesDeVideo? Custom = null, bool ShowFujiBalcony = false,
+        Dictionary<string, TimeOnly>? YoutubeStartTimes = null);
 
     private string CaminhoDaSessao => Path.Combine(Path.GetDirectoryName(_caminhoDosFavoritos)!, "session.json");
     private PreferenciasDaSessao? _sessaoSalva;
@@ -67,6 +68,10 @@ public partial class MainWindow
         Configuracoes.UsarSessaoDoFirefox = preferencias.UseFirefoxSession;
         Configuracoes.MostrarInformacoesDoWallpaper = preferencias.ShowInfo;
         Configuracoes.MostrarSacadaJaponesa = preferencias.ShowFujiBalcony;
+        _horariosDasLives = preferencias.YoutubeStartTimes ?? new(StringComparer.Ordinal);
+        if (Configuracoes.LiveDoHistorico is null && preferencias.LiveId is { } idSalvo)
+            Configuracoes.SelecionarLiveDoHistorico(idSalvo);
+        AtualizarSelecaoDoHistorico();
         RestaurarPerfil(preferencias);
         _sessaoSalva = preferencias;
         _idDaLiveSolicitada = preferencias.LiveId;
@@ -172,9 +177,9 @@ public partial class MainWindow
         return janela.ShowDialog() == true;
     }
 
-    private void SalvarSessao()
+    private bool SalvarSessao()
     {
-        if (!_sessaoCarregada || _alterandoPerfil) return;
+        if (!_sessaoCarregada || _alterandoPerfil) return false;
         SincronizarPerfil();
         var qualidadePreferida = Configuracoes.ResolucaoPreferida;
         var preferencias = new PreferenciasDaSessao(_idDaLiveSolicitada, _playlistDeClimaAtiva?.ToString(),
@@ -183,8 +188,8 @@ public partial class MainWindow
             Configuracoes.MostrarInformacoesDoWallpaper,
             Configuracoes.SuavizarBordas, Configuracoes.UsarSessaoDoFirefox,
             qualidadePreferida, FpsSelecionado, Configuracoes.PausarQuandoCoberto, _perfil, _perfilPersonalizado,
-            Configuracoes.MostrarSacadaJaponesa);
-        if (preferencias == _sessaoSalva) return;
+            Configuracoes.MostrarSacadaJaponesa, _horariosDasLives.Count == 0 ? null : _horariosDasLives);
+        if (preferencias == _sessaoSalva) return true;
 
         string arquivo = CaminhoDaSessao;
         string arquivoTemporario = arquivo + "." + Environment.ProcessId + ".tmp";
@@ -194,10 +199,12 @@ public partial class MainWindow
             File.WriteAllText(arquivoTemporario, JsonSerializer.Serialize(preferencias));
             File.Move(arquivoTemporario, arquivo, overwrite: true);
             _sessaoSalva = preferencias;
+            return true;
         }
         catch (Exception erro) when (erro is IOException or UnauthorizedAccessException)
         {
             Rodape.MensagemDeStatus = "Não foi possível salvar a sessão.";
+            return false;
         }
     }
 }

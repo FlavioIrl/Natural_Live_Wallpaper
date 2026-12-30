@@ -97,6 +97,8 @@ public partial class MainWindow
 
         _livesDoCatalogo.Clear();
         _livesDoCatalogo.AddRange(livesAtuais);
+        Configuracoes.DefinirLivesComHistorico(livesAtuais.Where(PodeConsultarHistorico)
+            .OrderBy(live => live.Name, StringComparer.Create(PortuguesDoBrasil, ignoreCase: true)).ToArray());
         _livesSemCapa.IntersectWith(livesAtuais);
         foreach (var anterior in _proximaTentativaDeCapa.Keys.Where(live => !livesAtuais.Contains(live)).ToArray())
             _proximaTentativaDeCapa.Remove(anterior);

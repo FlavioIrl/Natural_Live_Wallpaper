@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -15,6 +16,8 @@ public partial class ConfiguracoesView : UserControl
     internal event RoutedEventHandler? DesempenhoAlterado, EstabilizacaoAlterada, SuavizacaoAlterada, PreferenciaDoFirefoxAlterada;
     internal event RoutedEventHandler? RestauracaoDeVideoSolicitada, VerificacaoDeAtualizacoesSolicitada, SobreposicaoDoWallpaperAlterada;
     internal event Action<bool>? AlteracaoDaInicializacaoSolicitada;
+    internal event Action<TimeOnly?, bool>? HorarioDaLiveSolicitado;
+    internal event Action? LiveDoHistoricoAlterada;
     internal event EventHandler? ImagemAlterada, MisturaDeAudioAlterada, VolumeOriginalAlterado;
     internal event EventHandler? AudioCompartilhadoAlterado, SonsAmbientesAlterados, RestauracaoDoAudioSolicitada;
 
@@ -35,6 +38,7 @@ public partial class ConfiguracoesView : UserControl
         CaixaSuavizarBordas.Unchecked += (origem, evento) => SuavizacaoAlterada?.Invoke(origem, evento);
         CaixaUsarSessaoDoFirefox.Checked += (origem, evento) => PreferenciaDoFirefoxAlterada?.Invoke(origem, evento);
         CaixaUsarSessaoDoFirefox.Unchecked += (origem, evento) => PreferenciaDoFirefoxAlterada?.Invoke(origem, evento);
+        SeletorDeLiveComHistorico.SelectionChanged += (_, _) => LiveDoHistoricoAlterada?.Invoke();
 
         CaixaAudioCompartilhado.Click += (_, _) => AudioCompartilhadoAlterado?.Invoke(this, EventArgs.Empty);
         ControleVolumeOriginal.ValueChanged += (_, _) => VolumeOriginalAlterado?.Invoke(this, EventArgs.Empty);
@@ -104,6 +108,70 @@ public partial class ConfiguracoesView : UserControl
     internal bool UsarSessaoDoFirefox { get => CaixaUsarSessaoDoFirefox.IsChecked == true; set => CaixaUsarSessaoDoFirefox.IsChecked = value; }
     internal bool MostrarInformacoesDoWallpaper { get => CaixaMostrarInformacoes.IsChecked == true; set => CaixaMostrarInformacoes.IsChecked = value; }
     internal bool MostrarSacadaJaponesa { get => CaixaMostrarSacadaJaponesa.IsChecked == true; set => CaixaMostrarSacadaJaponesa.IsChecked = value; }
+
+    internal CatalogItem? LiveDoHistorico => SeletorDeLiveComHistorico.SelectedItem as CatalogItem;
+
+    internal void DefinirLivesComHistorico(CatalogItem[] lives)
+    {
+        string? id = LiveDoHistorico?.Id;
+        SeletorDeLiveComHistorico.ItemsSource = lives;
+        SeletorDeLiveComHistorico.SelectedValue = id;
+    }
+
+    internal void SelecionarLiveDoHistorico(string id) => SeletorDeLiveComHistorico.SelectedValue = id;
+
+    internal void ExibirHorarioDaLive(TimeOnly? horario, string fuso)
+    {
+        HorarioEscolhido.IsChecked = horario.HasValue;
+        HorarioAoVivo.IsChecked = !horario.HasValue;
+        CampoHorarioDaLive.Text = (horario ?? TimeOnly.MinValue).ToString("HH:mm", CultureInfo.InvariantCulture);
+        FusoDoHorarioDaLive.Text = fuso;
+        AcoesDoHorarioDaLive.Visibility = LiveDoHistorico is null ? Visibility.Collapsed : Visibility.Visible;
+        ExibirResultadoDoHorario(null);
+    }
+
+    private void AoAplicarHorarioDaLive(object origem, RoutedEventArgs evento) => SolicitarHorarioDaLive(reproduzir: false);
+
+    private void AoReproduzirHorarioDaLive(object origem, RoutedEventArgs evento) => SolicitarHorarioDaLive(reproduzir: true);
+
+    private void SolicitarHorarioDaLive(bool reproduzir)
+    {
+        TimeOnly? horario = null;
+        if (HorarioEscolhido.IsChecked == true)
+        {
+            if (!TimeOnly.TryParseExact(CampoHorarioDaLive.Text.Trim(), ["H:mm", "HH:mm"],
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var escolhido))
+            {
+                ExibirResultadoDoHorario("Informe um horário entre 00:00 e 23:59.", erro: true);
+                CampoHorarioDaLive.Focus();
+                return;
+            }
+            horario = escolhido;
+            CampoHorarioDaLive.Text = escolhido.ToString("HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        HorarioDaLiveSolicitado?.Invoke(horario, reproduzir);
+    }
+
+    private void AoEditarHorario(object origem, RoutedEventArgs evento)
+    {
+        if (MensagemDoHorarioDaLive is not null) ExibirResultadoDoHorario(null);
+    }
+
+    internal void ExibirResultadoDoHorario(string? mensagem, bool erro = false)
+    {
+        MensagemDoHorarioDaLive.SetResourceReference(TextBlock.ForegroundProperty, erro ? "NoticeTextBrush" : "Muted");
+        MensagemDoHorarioDaLive.Text = mensagem;
+        MensagemDoHorarioDaLive.Visibility = string.IsNullOrEmpty(mensagem) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    internal void ExibirEstadoDoHorarioDaLive(string estado)
+    {
+        if (EstadoDoHorarioDaLive.Text != estado)
+            EstadoDoHorarioDaLive.Text = estado;
+        EstadoDoHorarioDaLive.Visibility = estado.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     internal int Brilho { get => (int)ControleBrilho.Value; set => ControleBrilho.Value = value; }
     internal int Contraste { get => (int)ControleContraste.Value; set => ControleContraste.Value = value; }
     internal int Saturacao { get => (int)ControleSaturacao.Value; set => ControleSaturacao.Value = value; }
@@ -130,6 +198,15 @@ public partial class ConfiguracoesView : UserControl
         MensagemDaInicializacao.Text = mensagem;
     }
     internal void AbrirQualidade() => AbasDeConfiguracoes.SelectedIndex = 1;
+    internal void AbrirConfiguracoesDeSom()
+    {
+        AbasDeConfiguracoes.SelectedIndex = 0;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            PainelDeConfiguracaoDeAudio.BringIntoView();
+            CaixaSonsAmbientes.Focus();
+        }));
+    }
     internal void AbrirConfiguracoesDoYouTube()
     {
         AbasDeConfiguracoes.SelectedIndex = 2;

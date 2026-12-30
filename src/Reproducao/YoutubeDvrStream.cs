@@ -18,6 +18,10 @@ internal sealed class YoutubeDvrStream : IDisposable
     private const string DashFormat = "bv*[ext=webm][protocol=http_dash_segments_generator]";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly record struct Source(Uri Url, string FormatId, double SegmentSeconds);
+    private readonly TimeOnly? _horarioLocal;
+    private readonly TimeZoneInfo _fusoDaLive;
+    private readonly DateTimeOffset? _retomarDoHistorico;
+    private long _inicioUnixMs;
     private readonly string _videoUrl;
     private readonly bool _useFirefoxSession;
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -26,14 +30,28 @@ internal sealed class YoutubeDvrStream : IDisposable
 
     public string Address { get; }
     public bool HasEnded => _stream.IsCompleted;
+    public DateTimeOffset? InicioDoTrecho
+    {
+        get
+        {
+            long instante = Interlocked.Read(ref _inicioUnixMs);
+            return instante > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(instante) : null;
+        }
+    }
 
     public static bool Supports(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.Host == "www.youtube.com" && uri.AbsolutePath == "/watch";
 
-    public YoutubeDvrStream(string videoUrl, VideoQuality quality, bool useFirefoxSession)
+    public YoutubeDvrStream(string videoUrl, VideoQuality quality, bool useFirefoxSession,
+        TimeOnly? horarioLocal = null, TimeZoneInfo? fusoDaLive = null, DateTimeOffset? retomarDoHistorico = null)
     {
-        _dashFormat = $"{DashFormat}[height={ResolucaoDeVideo.Altura(quality)}]";
+        _dashFormat = horarioLocal.HasValue
+            ? $"{DashFormat}[height<={ResolucaoDeVideo.Altura(quality) ?? 1080}]"
+            : $"{DashFormat}[height={ResolucaoDeVideo.Altura(quality)}]";
+        _horarioLocal = horarioLocal;
+        _fusoDaLive = fusoDaLive ?? TimeZoneInfo.Local;
+        _retomarDoHistorico = retomarDoHistorico;
         _videoUrl = videoUrl;
         _useFirefoxSession = useFirefoxSession;
         _listener.Start();
@@ -88,7 +106,20 @@ internal sealed class YoutubeDvrStream : IDisposable
             double blockDuration = blockSize * source.SegmentSeconds;
             // Leave room to fetch a full block while YouTube publishes new segments.
             int delaySegments = blockSize + (int)Math.Ceiling(PrefetchSeconds / source.SegmentSeconds);
-            int sequence = Math.Max(0, await GetHeadAsync(source.Url, token).ConfigureAwait(false) - delaySegments);
+            var (ultimoSegmento, instanteDoIndice) = await GetHeadAsync(source.Url, token).ConfigureAwait(false);
+            int sequence = Math.Max(0, ultimoSegmento - delaySegments);
+            DateTimeOffset? inicioDoTrecho = null;
+            if (_horarioLocal is { } horario)
+            {
+                if (instanteDoIndice is not { } agora)
+                    throw new IOException("O YouTube não informou o horário do índice.");
+                var inicio = _retomarDoHistorico ?? ObterUltimaOcorrencia(horario, _fusoDaLive, agora);
+                double distancia = (agora - inicio).TotalSeconds / source.SegmentSeconds;
+                if (distancia > ultimoSegmento)
+                    throw new IOException("O horário solicitado é anterior à transmissão.");
+                sequence = Math.Min(sequence, ultimoSegmento - (int)Math.Max(0, Math.Round(distancia)));
+                inicioDoTrecho = agora.AddSeconds((sequence - ultimoSegmento) * source.SegmentSeconds);
+            }
             var playback = new Stopwatch();
             int blockIndex = 0;
             while (await writer.WaitToWriteAsync(token).ConfigureAwait(false))
@@ -110,6 +141,8 @@ internal sealed class YoutubeDvrStream : IDisposable
                 }
                 var wait = TimeSpan.FromSeconds(blockDuration * blockIndex - PrefetchSeconds) - playback.Elapsed;
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, token).ConfigureAwait(false);
+                if (blockIndex == 0 && inicioDoTrecho is { } inicioConfirmado)
+                    Interlocked.Exchange(ref _inicioUnixMs, inicioConfirmado.ToUnixTimeMilliseconds());
                 await writer.WriteAsync(block, token).ConfigureAwait(false);
                 if (blockIndex == 0) playback.Start();
                 blockIndex++;
@@ -173,13 +206,38 @@ internal sealed class YoutubeDvrStream : IDisposable
         }
     }
 
-    private static async Task<int> GetHeadAsync(Uri source, CancellationToken token)
+    private static DateTimeOffset ObterUltimaOcorrencia(TimeOnly horario, TimeZoneInfo fuso, DateTimeOffset agora)
+    {
+        var dataLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(agora, fuso).DateTime);
+        for (int dias = 0; dias < 3; dias++)
+        {
+            var dataEHora = dataLocal.AddDays(-dias).ToDateTime(horario);
+            if (fuso.IsInvalidTime(dataEHora))
+                continue;
+
+            TimeSpan[] offsets = fuso.IsAmbiguousTime(dataEHora) ? fuso.GetAmbiguousTimeOffsets(dataEHora)
+                : [fuso.GetUtcOffset(dataEHora)];
+            foreach (TimeSpan offset in offsets.Order())
+            {
+                var inicio = new DateTimeOffset(dataEHora, offset);
+                if (inicio <= agora) return inicio;
+            }
+        }
+        throw new IOException("Não foi possível determinar a data e hora do trecho.");
+    }
+
+    private static async Task<(int Segmento, DateTimeOffset? Instante)> GetHeadAsync(Uri source, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Head, source);
         using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        DateTimeOffset? instante = response.Headers.Date;
+        if (response.Headers.TryGetValues("X-Walltime-Ms", out var instantes) &&
+            long.TryParse(instantes.FirstOrDefault(), CultureInfo.InvariantCulture, out long milissegundos) &&
+            milissegundos is > 0 and <= 253402300799999L)
+            instante = DateTimeOffset.FromUnixTimeMilliseconds(milissegundos);
         if (response.Headers.TryGetValues("X-Head-Seqnum", out var values) &&
             int.TryParse(values.FirstOrDefault(), CultureInfo.InvariantCulture, out int sequence))
-            return sequence;
+            return (sequence, instante);
         throw new IOException("O YouTube não informou o segmento ao vivo.");
     }
 

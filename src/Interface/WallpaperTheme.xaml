@@ -19,6 +19,68 @@
     <SolidColorBrush x:Key="NoticeTextBrush" Color="#FFE5AC"/>
     <SolidColorBrush x:Key="SettingsTabHoverBrush" Color="#35464B"/>
     <SolidColorBrush x:Key="SettingsTabSelectedBrush" Color="#213D36"/>
+    <LinearGradientBrush x:Key="LiveDetailsBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#252F32" Offset="0"/>
+        <GradientStop Color="#192326" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="LiveDetailsSectionBrush" Color="#202B2E"/>
+    <SolidColorBrush x:Key="LiveDetailsHeaderBrush" Color="#2A373A"/>
+    <SolidColorBrush x:Key="LiveDetailsSectionBorderBrush" Color="#45595C"/>
+    <SolidColorBrush x:Key="LiveDetailsSelectedOptionBrush" Color="#366B61"/>
+    <Style x:Key="CampoDeHorario" TargetType="TextBox">
+        <Setter Property="Width" Value="96"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="MaxLength" Value="5"/>
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+        <Setter Property="FontSize" Value="21"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="Background" Value="{StaticResource LiveDetailsSectionBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Campo" Background="{TemplateBinding Background}" CornerRadius="8"
+                            BorderBrush="{StaticResource LiveDetailsSectionBorderBrush}" BorderThickness="1" Padding="6,0">
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Campo" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Campo" Property="Opacity" Value=".55"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ModoDoHorario" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="FundoDoModo" Background="{StaticResource LiveDetailsHeaderBrush}" CornerRadius="7"
+                            BorderBrush="Transparent" BorderThickness="1" Padding="4,5">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="FundoDoModo" Property="Background" Value="{StaticResource LiveDetailsSelectedOptionBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FundoDoModo" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <SolidColorBrush x:Key="PerformancePanelBrush" Color="#50101417"/>
     <SolidColorBrush x:Key="GraphicsWarningBackgroundBrush" Color="#302820"/>
     <SolidColorBrush x:Key="GraphicsWarningBorderBrush" Color="#665137"/>

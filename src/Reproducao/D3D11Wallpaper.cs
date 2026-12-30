@@ -39,7 +39,7 @@ internal sealed class D3D11Wallpaper : IDisposable
             _vertexShader = _device.CreateVertexShader(Compiler.Compile(Shader, "Vertex", "Wallpaper", $"vs_{model}").Span);
             _pixelShader = _device.CreatePixelShader(Compiler.Compile(Shader, "Pixel", "Wallpaper", $"ps_{model}").Span);
             _sampler = _device.CreateSamplerState(SamplerDescription.LinearClamp);
-            _constants = _device.CreateBuffer(64, BindFlags.ConstantBuffer);
+            _constants = _device.CreateBuffer(96, BindFlags.ConstantBuffer);
         }
         catch
         {
@@ -151,7 +151,8 @@ internal sealed class D3D11Wallpaper : IDisposable
         _device?.Dispose();
     }
 
-    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Overlay, Vector4 Smoothing);
+    private readonly record struct Constants(Vector4 Crop, Vector4 Color, Vector4 Overlay, Vector4 Smoothing,
+        Vector4 LanternTransform, Vector4 LanternPivot);
 
     private sealed class Output : IDisposable
     {
@@ -163,6 +164,7 @@ internal sealed class D3D11Wallpaper : IDisposable
         private IDCompositionVisual? _visual;
         private ID3D11RenderTargetView? _target;
         private ID3D11ShaderResourceView? _overlayView;
+        private ID3D11ShaderResourceView? _lanternView;
         private Bitmap? _overlayImage;
         private Size _size;
 
@@ -234,18 +236,26 @@ internal sealed class D3D11Wallpaper : IDisposable
                 _overlayView?.Dispose();
                 _overlayView = null;
                 if (overlay is not null)
-                {
-                    var data = overlay.LockBits(new Rectangle(Point.Empty, overlay.Size), ImageLockMode.ReadOnly,
-                        System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                    try
-                    {
-                        using var texture = _device.CreateTexture2D(Texture(overlay.Size, BindFlags.ShaderResource),
-                            new SubresourceData(data.Scan0, (uint)data.Stride, 0));
-                        _overlayView = _device.CreateShaderResourceView(texture);
-                    }
-                    finally { overlay.UnlockBits(data); }
-                }
+                    _overlayView = CreateOverlayView(overlay);
                 _overlayImage = overlay;
+            }
+
+            Vector4 lanternTransform = Vector4.Zero;
+            Vector4 lanternPivot = Vector4.Zero;
+            if (_window.MostrarSacadaJaponesa)
+            {
+                _lanternView ??= CreateOverlayView(SacadaDoFuji.Lanterna);
+                var artScale = SacadaDoFuji.EscalaNaTela(size);
+                var pivot = SacadaDoFuji.ApoioDaLanterna;
+                var localPivot = SacadaDoFuji.ApoioNoRecorte;
+                float angle = _window.AnguloDaLanterna * (MathF.PI / 180);
+                lanternTransform = new Vector4(1 / artScale.Width, 1 / artScale.Height, MathF.Cos(angle), MathF.Sin(angle));
+                lanternPivot = new Vector4(pivot.X, pivot.Y, localPivot.X, localPivot.Y);
+            }
+            else
+            {
+                _lanternView?.Dispose();
+                _lanternView = null;
             }
 
             float scale = Math.Max((float)size.Width / source.Width, (float)size.Height / source.Height);
@@ -257,10 +267,12 @@ internal sealed class D3D11Wallpaper : IDisposable
                 overlay is null ? Vector4.Zero : new Vector4((size.Width - overlay.Width) / 2,
                     (size.Height - overlay.Height) / 2, overlay.Width, overlay.Height),
                 new Vector4(0.5f / source.Width, 0.5f / source.Height,
-                    smoothEdges ? Math.Clamp(scale - 1f, 0f, 1f) : 0f, 0f));
+                    smoothEdges ? Math.Clamp(scale - 1f, 0f, 1f) : 0f, 0f),
+                lanternTransform, lanternPivot);
 
             context.UpdateSubresource(in settings, constants);
             context.PSSetShaderResource(1, _overlayView!);
+            context.PSSetShaderResource(2, _lanternView!);
             context.RSSetViewport(0, 0, size.Width, size.Height);
             context.OMSetRenderTargets(_target);
             context.Draw(3, 0);
@@ -272,10 +284,24 @@ internal sealed class D3D11Wallpaper : IDisposable
                 _window.ShowVideoSurface(true);
         }
 
+        private ID3D11ShaderResourceView CreateOverlayView(Bitmap bitmap)
+        {
+            var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            try
+            {
+                using var texture = _device.CreateTexture2D(Texture(bitmap.Size, BindFlags.ShaderResource),
+                    new SubresourceData(data.Scan0, (uint)data.Stride, 0));
+                return _device.CreateShaderResourceView(texture);
+            }
+            finally { bitmap.UnlockBits(data); }
+        }
+
         public void Dispose()
         {
             _window.ShowVideoSurface(false);
             _overlayView?.Dispose();
+            _lanternView?.Dispose();
             _target?.Dispose();
             _visual?.Dispose();
             _compositionTarget?.Dispose();
@@ -287,12 +313,15 @@ internal sealed class D3D11Wallpaper : IDisposable
     private const string Shader = """
         Texture2D video : register(t0);
         Texture2D overlay : register(t1);
+        Texture2D lantern : register(t2);
         SamplerState linearClamp : register(s0);
         cbuffer Settings : register(b0) {
             float4 crop;
             float4 color;
             float4 overlayBounds;
             float4 smoothing;
+            float4 lanternTransform;
+            float4 lanternPivot;
         };
         static const float3 lumaWeights = float3(0.2126, 0.7152, 0.0722);
 
@@ -331,6 +360,19 @@ internal sealed class D3D11Wallpaper : IDisposable
             if (all(pixel >= 0) && all(pixel < int2(overlayBounds.zw))) {
                 float4 layer = overlay.Load(int3(pixel, 0));
                 rgb = rgb * (1 - layer.a) + layer.rgb;
+            }
+            [branch] if (lanternTransform.x > 0) {
+                float2 delta = input.position.xy * lanternTransform.xy - lanternPivot.xy;
+                float c = lanternTransform.z;
+                float s = lanternTransform.w;
+                float2 local = lanternPivot.zw + float2(c * delta.x + s * delta.y, -s * delta.x + c * delta.y);
+                uint width, height;
+                lantern.GetDimensions(width, height);
+                float2 spriteUV = local / float2(width, height);
+                if (all(spriteUV >= 0) && all(spriteUV < 1)) {
+                    float4 light = lantern.SampleLevel(linearClamp, spriteUV, 0);
+                    rgb = rgb * (1 - light.a) + light.rgb;
+                }
             }
             return float4(rgb, 1);
         }

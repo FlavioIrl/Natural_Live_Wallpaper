@@ -163,6 +163,7 @@ public partial class MainWindow
             try
             {
                 AplicarWallpaperDaPlaylist(live, pausado);
+                _acompanharWallpaperNoInicio = true;
                 _liveSelecionadaNaPlaylist = live;
                 ReiniciarContagemDaPlaylist();
                 AtualizarSelecaoDoInicio();

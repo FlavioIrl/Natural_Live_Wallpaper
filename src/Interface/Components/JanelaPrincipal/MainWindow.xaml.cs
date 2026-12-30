@@ -73,9 +73,15 @@ public partial class MainWindow : Window
         Configuracoes.RestauracaoDeVideoSolicitada += AoClicarEmRestaurarVideo;
         Configuracoes.VerificacaoDeAtualizacoesSolicitada += AoClicarEmVerificarAtualizacoes;
         Configuracoes.SobreposicaoDoWallpaperAlterada += AoAlterarSobreposicaoDoWallpaper;
+        Configuracoes.HorarioDaLiveSolicitado += AoSolicitarHorarioDaLive;
+        Configuracoes.LiveDoHistoricoAlterada += AtualizarSelecaoDoHistorico;
         Configuracoes.AlteracaoDaInicializacaoSolicitada += DefinirInicializacaoComWindows;
         CarregarPreferenciaDeInicializacao();
-        Inicio.SelecaoAlterada += (_, _) => AtualizarSelecaoDoInicio();
+        Inicio.SelecaoAlterada += (_, _) =>
+        {
+            _acompanharWallpaperNoInicio = false;
+            AtualizarSelecaoDoInicio();
+        };
         Inicio.FiltrosAlterados += (_, _) =>
         {
             if (!_atualizandoCategorias) AtualizarLivesDoInicio();
@@ -83,7 +89,20 @@ public partial class MainWindow : Window
         Inicio.FavoritoSolicitado += AoClicarEmFavoritar;
         Inicio.SalvamentoSolicitado += AoClicarEmSalvarLive;
         Inicio.AplicacaoSolicitada += AoClicarEmAplicarWallpaper;
+        Inicio.AplicacaoDeHorarioSolicitada += AoAplicarHorarioDoInicio;
         Inicio.QualidadeSolicitada += AoClicarEmQualidade;
+        Inicio.ConfiguracoesDeSomSolicitadas += (_, _) =>
+        {
+            BarraLateral.NavegarPara(PaginaDeNavegacao.Configuracoes);
+            Configuracoes.AbrirConfiguracoesDeSom();
+        };
+        Inicio.ImagemAlterada += (brilho, contraste, saturacao) =>
+        {
+            Configuracoes.Brilho = brilho;
+            Configuracoes.Contraste = contraste;
+            Configuracoes.Saturacao = saturacao;
+        };
+        Inicio.RestauracaoDeImagemSolicitada += (_, _) => Configuracoes.RestaurarImagem();
         Inicio.MenuDePlaylistSolicitado += AoClicarEmSalvarEmPlaylist;
         Inicio.CatalogoSolicitado += AoClicarEmAbrirCatalogo;
         Inicio.CapaCarregada += AoCarregarCapa;
@@ -127,7 +146,8 @@ public partial class MainWindow : Window
 
         foreach (var live in _livesDoCatalogo)
             live.IsFavorite = _favoritas.Contains(live.Id);
-        Inicio.ExibirLivesSalvas(FiltrarLivesDoInicio().ToArray());
+        Inicio.ExibirLivesSalvas(FiltrarLivesDoInicio().ToArray(),
+            _acompanharWallpaperNoInicio ? _liveDoWallpaper?.Id : null);
         AtualizarSelecaoDoInicio();
         if (ExibindoPlaylistsDoInicio) AtualizarLinhasDePlaylists();
     }
@@ -155,11 +175,13 @@ public partial class MainWindow : Window
     };
 
     private CatalogItem? _liveSelecionadaNaPlaylist;
+    private bool _acompanharWallpaperNoInicio = true;
 
     private CatalogItem? LiveDosDetalhes =>
-    ExibindoPlaylistsDoInicio
-        ? _liveSelecionadaNaPlaylist ?? _liveDoWallpaper ?? Inicio?.LiveSelecionada
-        : Inicio?.LiveSelecionada ?? (_playlistEmReproducao is null ? null : _liveDoWallpaper);
+        _acompanharWallpaperNoInicio && _liveDoWallpaper is { } wallpaper ? wallpaper
+        : ExibindoPlaylistsDoInicio
+            ? _liveSelecionadaNaPlaylist ?? _liveDoWallpaper ?? Inicio?.LiveSelecionada
+            : Inicio?.LiveSelecionada ?? (_playlistEmReproducao is null ? null : _liveDoWallpaper);
     private static string ObterNomeDaPlaylistDeClima(PlaylistDeClima playlist) =>
         playlist == PlaylistDeClima.Snow ? "Nevando" : "Céu nublado ou chuva";
 
@@ -170,9 +192,7 @@ public partial class MainWindow : Window
         ? ObterClimaDaLive(live)?.IsDay is not null
         : ObterClimaDaLive(live) is not null;
 
-    private static readonly TimeSpan IntervaloDeAtualizacaoDoRelogio = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan IntervaloDeAtualizacaoDoClima = TimeSpan.FromMinutes(20);
-    private DateTimeOffset _proximaAtualizacaoDoRelogio;
 
     private async void AoAcionarTemporizador(object? origem, EventArgs evento)
     {
@@ -186,13 +206,6 @@ public partial class MainWindow : Window
             _ = AtualizarCatalogoOnlineAsync();
         if (agora >= _proximaVerificacaoDasLives)
             _ = AtualizarEstadoDasLivesAsync();
-        if (agora >= _proximaAtualizacaoDoRelogio)
-        {
-            _proximaAtualizacaoDoRelogio = agora + IntervaloDeAtualizacaoDoRelogio;
-            AtualizarDadosDeLocalizacao();
-            if (_cartaoExpandido is { DataContext: CatalogItem liveDoCartao } cartao)
-                AtualizarClimaDoCartao(cartao, liveDoCartao);
-        }
         var sessaoObservada = _sessaoDoWallpaper;
         string? resolucaoDoVideo = sessaoObservada?.GetVideoResolution();
         AtualizarAudioAmbiente(resolucaoDoVideo != null);
@@ -209,6 +222,16 @@ public partial class MainWindow : Window
             AtualizarReproducaoDaPlaylist(resolucaoDoVideo);
         else if (_playlistDeClimaAtiva is null)
             AtualizarWallpaperManual(resolucaoDoVideo);
+        if (Configuracoes.MostrarInformacoesDoWallpaper) AtualizarDadosDeLocalizacao();
+        if (_cartaoExpandido is { DataContext: CatalogItem liveDoCartao } cartao)
+            AtualizarClimaDoCartao(cartao, liveDoCartao);
+        if (Configuracoes.IsVisible) AtualizarEstadoDoHistorico();
+        if (Inicio.IsVisible)
+        {
+            AtualizarVolumesDoInicio();
+            if (_liveDoWallpaper?.Id == LiveDosDetalhes?.Id && _sessaoDoWallpaper?.AvisoDoHorario is not null)
+                Inicio.ExibirFalhaAoReproduzirHorario();
+        }
         Rodape.Resolucao = ReferenceEquals(sessaoObservada, _sessaoDoWallpaper) ? resolucaoDoVideo ?? "" : "";
         Rodape.DescricaoDeDesempenho = _sessaoDoWallpaper?.PerformanceSummary;
         Configuracoes.ExibirDesempenho(_sessaoDoWallpaper switch
@@ -264,10 +287,12 @@ public partial class MainWindow : Window
         if (Configuracoes.MostrarInformacoesDoWallpaper)
         {
             var horaDoComputador = DateTimeOffset.Now;
-            var horaDoLocal = ObterDataEHoraLocal(live, horaDoComputador);
+            var horaDoTrecho = _sessaoDoWallpaper.HorarioEmReproducao;
+            var horaDoLocal = horaDoTrecho is { } trecho ? TimeZoneInfo.ConvertTime(trecho, ObterFusoDoHistorico(live))
+                : ObterDataEHoraLocal(live, horaDoComputador);
             var horaExibida = horaDoLocal ?? horaDoComputador;
             string data = horaExibida.ToString(horaDoLocal.HasValue ? "dd MMM" : "dddd", PortuguesDoBrasil);
-            var clima = ObterClimaDaLive(live);
+            var clima = horaDoTrecho is null ? ObterClimaDaLive(live) : null;
             informacoes = new(live.DisplayPrimary ?? live.Name, live.DisplaySecondary, horaExibida.ToString("HH:mm", PortuguesDoBrasil),
                 data, clima is null ? null : CurrentWeather.FormatTemperature(clima.Temperature));
         }
@@ -334,15 +359,19 @@ public partial class MainWindow : Window
 
     private void AtualizarSelecaoDoInicio()
     {
-        var live = LiveDosDetalhes;
         if (Inicio is null) return;
+        if (_acompanharWallpaperNoInicio && _liveDoWallpaper is { } wallpaper)
+            Inicio.SelecionarWallpaperNasSalvas(wallpaper.Id);
+        var live = LiveDosDetalhes;
         bool estaSalva = live is not null && _livesSalvas.Contains(live.Id);
         Inicio.ExibirSelecao(live, estaSalva, live is not null && _favoritas.Contains(live.Id));
+        AtualizarHorarioDoInicio();
+        AtualizarVolumesDoInicio();
         if (BarraLateral.PaginaSelecionada == PaginaDeNavegacao.Inicio)
     _ = AtualizarResolucoesDaLiveAsync(live);
 
         foreach (var cartao in _cartoesComCapa.OfType<LiveTile>().Where(cartao => !cartao.CanExpand))
-            cartao.SetPlaylistSelected(ExibindoPlaylistsDoInicio && ReferenceEquals(cartao.DataContext, live));
+            cartao.SetPlaylistSelected(ExibindoPlaylistsDoInicio && cartao.DataContext is CatalogItem item && item.Id == live?.Id);
         AtualizarPainelDaPlaylist();
         AgendarAtualizacaoDeCapas();
         AtualizarAparenciaDaReproducao();
@@ -357,6 +386,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (PodeConsultarHistorico(live))
+        {
+            if (!Inicio.TentarLerHorario(out var horario)) return;
+            if (!SalvarHorarioDaLive(live, horario))
+            {
+                Inicio.ExibirResultadoDoHorario("Não foi possível salvar o horário.", erro: true);
+                return;
+            }
+        }
         AplicarWallpaperSelecionado(live);
     }
 
@@ -365,7 +403,13 @@ public partial class MainWindow : Window
         try
         {
             PararPlaylist();
+            bool jaAcompanhavaWallpaper = _acompanharWallpaperNoInicio;
             ReproduzirWallpaper(live);
+            _acompanharWallpaperNoInicio = true;
+            if (!pelaBandeja && BarraLateral.PaginaSelecionada != PaginaDeNavegacao.Inicio)
+                BarraLateral.NavegarPara(PaginaDeNavegacao.Inicio);
+            else if (!jaAcompanhavaWallpaper && BarraLateral.PaginaSelecionada == PaginaDeNavegacao.Inicio)
+                AtualizarSelecaoDoInicio();
         }
         catch (Exception erro)
         {
@@ -387,7 +431,8 @@ public partial class MainWindow : Window
         var live = selecao.Live;
         var novaSessao = WallpaperSession.Start(live, selecao.Estabilizar, selecao.Qualidade, iniciarPausado,
             useFirefoxSession: Configuracoes.UsarSessaoDoFirefox,
-            consultarVarianteHls: ObterConsultaDaVarianteHls(live.Url, selecao.Qualidade));
+            consultarVarianteHls: ObterConsultaDaVarianteHls(live.Url, selecao.Qualidade),
+            horarioLocal: ObterHorarioDaLive(live), fusoDaLive: ObterFusoDoHistorico(live));
         _sessaoDoWallpaper?.Dispose();
         if (_liveDoWallpaper is { } anterior && !anterior.CanRetry)
             anterior.SetAvailability(_wallpaperPronto ? "Última reprodução confirmada" : "Ainda não testada");
@@ -405,7 +450,10 @@ public partial class MainWindow : Window
         AtualizarControlesDaReproducao();
         AplicarAjustesDeImagem();
         Rodape.MensagemDeStatus = iniciarPausado ? "Live pausada" : $"Conectando a {live.Name}.";
-        AtualizarDadosDeLocalizacao();
+        if (_acompanharWallpaperNoInicio && Inicio.IsVisible)
+            AtualizarSelecaoDoInicio();
+        else
+            AtualizarDadosDeLocalizacao();
     }
 
     private void ConfirmarReproducaoDoWallpaper()
@@ -501,7 +549,8 @@ public partial class MainWindow : Window
         {
             _categoriaEmRecuperacao = null;
             ConfirmarReproducaoDoWallpaper();
-            Rodape.MensagemDeStatus = "Em reprodução";
+            Rodape.MensagemDeStatus = _sessaoDoWallpaper.AvisoDoHorario ?? "Em reprodução";
+            AtualizarDadosDeLocalizacao();
         }
     }
 
@@ -536,7 +585,7 @@ public partial class MainWindow : Window
         EncerrarSessaoDoWallpaper();
         _ultimoWallpaperConfirmado = null;
         _idDaLiveSolicitada = null;
-        AtualizarSelecaoDoInicio();
+        AtualizarLivesDoInicio();
         AtualizarControlesDaReproducao();
         SalvarSessao();
         Rodape.MensagemDeStatus = "Wallpaper parado";
@@ -575,7 +624,7 @@ public partial class MainWindow : Window
         bool aplicado = _liveDoWallpaper is not null && _sessaoDoWallpaper is not null;
         bool visivel = aplicado && _sessaoDoWallpaper!.IsSuspended == false && Rodape.Resolucao.Length > 0;
         Rodape.ExibirEstadoDaReproducao(_liveDoWallpaper?.Name ?? "", visivel);
-        Inicio?.DefinirTextoDeAplicacao(aplicado && ReferenceEquals(LiveDosDetalhes, _liveDoWallpaper)
+        Inicio?.DefinirTextoDeAplicacao(aplicado && LiveDosDetalhes?.Id == _liveDoWallpaper?.Id
             ? (_sessaoDoWallpaper!.IsSuspended || visivel ? "Wallpaper aplicado" : "Conectando…") : LiveDosDetalhes is CatalogItem { CanRetry: true } ? "Tentar novamente" : "Aplicar wallpaper");
     }
 
@@ -676,6 +725,7 @@ public partial class MainWindow : Window
 
     private void AplicarPreferenciaDeImagem()
     {
+        Inicio.ExibirAjustesDeImagem(Configuracoes.Brilho, Configuracoes.Contraste, Configuracoes.Saturacao);
         SalvarSessao();
         if (_sessaoDoWallpaper is null)
             return;
@@ -773,6 +823,8 @@ public partial class MainWindow : Window
         _cartaoExpandido?.Collapse();
         Catalogo.Visibility = exibirCatalogo ? Visibility.Visible : Visibility.Collapsed;
         Configuracoes.Visibility = exibirConfiguracoes ? Visibility.Visible : Visibility.Collapsed;
+        if (exibirConfiguracoes && Configuracoes.LiveDoHistorico is null && _liveDoWallpaper is { } live)
+            Configuracoes.SelecionarLiveDoHistorico(live.Id);
         Inicio.Visibility = exibirCatalogo || exibirConfiguracoes ? Visibility.Collapsed : Visibility.Visible;
         AgendarAtualizacaoDeCapas();
         if (exibirCatalogo) AtualizarResultadosDoCatalogo();
@@ -886,7 +938,7 @@ public partial class MainWindow : Window
         {
             cartao.CanExpand = !Inicio.ContemCartaoDePlaylist(cartao);
             if (!cartao.CanExpand)
-                cartao.SetPlaylistSelected(ExibindoPlaylistsDoInicio && ReferenceEquals(live, LiveDosDetalhes));
+                cartao.SetPlaylistSelected(ExibindoPlaylistsDoInicio && live.Id == LiveDosDetalhes?.Id);
             AtualizarBotoesDaLiveSalva(cartao, live);
         }
     }
@@ -904,6 +956,7 @@ public partial class MainWindow : Window
         if (!ExibindoPlaylistsDoInicio)
             return;
 
+        _acompanharWallpaperNoInicio = false;
         _liveSelecionadaNaPlaylist = live;
         AtualizarSelecaoDoInicio();
     }

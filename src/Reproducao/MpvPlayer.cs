@@ -265,6 +265,9 @@ internal sealed class MpvPlayer : IDisposable
 
     public string? HardwareDecoder => GetProperty("hwdec-current");
     public bool IsBuffering => GetProperty("paused-for-cache") == "yes";
+    public double? SegundosDeReproducao => double.TryParse(GetProperty("time-pos"),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double segundos)
+        && double.IsFinite(segundos) ? segundos : null;
     public double SourceFps => double.TryParse(GetProperty("container-fps"),
         System.Globalization.CultureInfo.InvariantCulture, out double fps) ? fps : 0;
 

@@ -6,7 +6,8 @@ using SharpGen.Runtime;
 namespace NaturalLifeWallpaper;
 
 internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality quality, bool isVideo,
-    bool useFirefoxSession, Func<CancellationToken, Task<Uri?>>? consultarVarianteHls) : IDisposable
+    bool useFirefoxSession, Func<CancellationToken, Task<Uri?>>? consultarVarianteHls,
+    TimeOnly? horarioLocal, TimeZoneInfo? fusoDaLive) : IDisposable
 {
     private readonly List<WallpaperForm> _windows = [];
     private readonly DispatcherTimer _coverageTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -46,18 +47,36 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
     private bool _varianteHlsResolvida;
     private YoutubeDvrStream? _youtubeDvr;
     private bool _youtubeDvrFailed;
+    private DateTimeOffset? _retomarDoHistorico;
+    private double? _posicaoInicialDoPlayer;
     private int _originalVolume;
     private bool _requestedAudio;
     private bool _audioFallback;
     private bool PreferSegments => !isVideo && !_youtubeDvrFailed &&
-        quality is (VideoQuality.QuadHd or VideoQuality.High) && YoutubeDvrStream.Supports(url);
+        (horarioLocal.HasValue || quality is (VideoQuality.QuadHd or VideoQuality.High)) && YoutubeDvrStream.Supports(url);
     public bool UsesSegmentedVideo => _youtubeDvr != null || PreferSegments;
+    public TimeOnly? HorarioSolicitado => horarioLocal;
+    public string? AvisoDoHorario => horarioLocal is { } horario && _youtubeDvrFailed
+        ? $"O trecho das {horario:HH\\:mm} não pôde ser aberto. Voltando ao vivo." : null;
+    public DateTimeOffset? HorarioEmReproducao
+    {
+        get
+        {
+            if (_youtubeDvr?.InicioDoTrecho is not { } inicio)
+                return _youtubeDvrFailed ? null : _retomarDoHistorico;
+            if (_posicaoInicialDoPlayer is { } posicaoInicial && _player?.SegundosDeReproducao is { } posicao)
+                return inicio.AddSeconds(Math.Max(0, posicao - posicaoInicial));
+            return inicio;
+        }
+    }
 
     public string OriginalAudioStatus
     {
         get
         {
-            if (UsesSegmentedVideo) return "Para ouvir esta live, selecione a resolução automática na aba Qualidade.";
+            if (UsesSegmentedVideo) return horarioLocal.HasValue
+                ? "O histórico é reproduzido sem áudio original. Use Voltar ao vivo para ouvir a transmissão."
+                : "Para ouvir esta live, selecione a resolução automática na aba Qualidade.";
             if (IsSuspended || IsManuallyPaused) return "Reprodução pausada.";
             if (_audioFallback) return "Não foi possível abrir o áudio. O vídeo continua sem som.";
             if (!_hasFrame || _player == null) return "Conectando…";
@@ -118,10 +137,11 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     public static WallpaperSession Start(CatalogItem item, bool stabilize, VideoQuality quality,
         bool startPaused = false, bool useFirefoxSession = false,
-        Func<CancellationToken, Task<Uri?>>? consultarVarianteHls = null)
+        Func<CancellationToken, Task<Uri?>>? consultarVarianteHls = null, TimeOnly? horarioLocal = null,
+        TimeZoneInfo? fusoDaLive = null)
     {
         var session = new WallpaperSession(item.Url, stabilize, quality, item.IsVideo,
-            useFirefoxSession && YoutubeDvrStream.Supports(item.Url), consultarVarianteHls)
+            useFirefoxSession && YoutubeDvrStream.Supports(item.Url), consultarVarianteHls, horarioLocal, fusoDaLive)
             { IsManuallyPaused = startPaused };
         try
         {
@@ -184,7 +204,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             string decoder = player.HardwareDecoder is { } hardware and not "no" ? hardware : "software";
             double fps = player.SourceFps;
             string sourceFps = fps > 0 ? $"\nFonte: {fps:0.##} FPS" : "";
-            string streamInfo = _youtubeDvr is not null ? "\nYouTube DASH · atraso de cerca de 10 min"
+            string streamInfo = _youtubeDvr is not null ? (horarioLocal is { } horario
+                    ? $"\nYouTube DASH · histórico a partir de {horario:HH\\:mm}"
+                    : "\nYouTube DASH · atraso de cerca de 10 min")
                 : _youtubeDvrFailed ? "\nYouTube · reprodução padrão" : "";
             PerformanceSummary = $"Wallpaper {_renderedSize.Width} × {_renderedSize.Height} · {_sampleFrames * 1000d / elapsed:F1} FPS renderizados{sourceFps}\nMaior intervalo entre quadros: {gap} ms\n{output} · Decodificação: {decoder}{streamInfo}";
             _longestGap = 0;
@@ -281,7 +303,7 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             _player = CreatePlayer();
             if (PreferSegments)
             {
-                try { _youtubeDvr = new YoutubeDvrStream(url, quality, useFirefoxSession); }
+                try { _youtubeDvr = new YoutubeDvrStream(url, quality, useFirefoxSession, horarioLocal, fusoDaLive, _retomarDoHistorico); }
                 catch (System.Net.Sockets.SocketException) { _youtubeDvrFailed = true; }
             }
             _requestedAudio = _youtubeDvr == null && !_audioFallback && _originalVolume > 0;
@@ -403,8 +425,12 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
             if (!ready) return;
             _renderedSize = size;
             if (_still is not null) SetStill(null);
+            if (!_hasFrame)
+                foreach (var window in _windows) window.ConfirmarPrimeiroQuadro();
             _redrawFrame = false;
             _hasFrame = true;
+            if (_posicaoInicialDoPlayer is null && horarioLocal.HasValue && _youtubeDvr?.InicioDoTrecho is not null)
+                _posicaoInicialDoPlayer = player.SegundosDeReproducao;
             if (updated && _sampleStart != 0)
             {
                 long now = Environment.TickCount64;
@@ -461,6 +487,9 @@ internal sealed class WallpaperSession(string url, bool stabilize, VideoQuality 
 
     private void ReleasePlayer()
     {
+        if (!_youtubeDvrFailed && _hasFrame && HorarioEmReproducao is { } instante)
+            _retomarDoHistorico = instante;
+        _posicaoInicialDoPlayer = null;
         _consultaDaVarianteHls?.Cancel();
         _consultaDaVarianteHls = null;
         ResetSample();

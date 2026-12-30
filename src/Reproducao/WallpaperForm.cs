@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
 namespace NaturalLifeWallpaper;
@@ -10,6 +12,9 @@ internal sealed class WallpaperForm : Form
     private IntPtr _desktopHost;
     private WallpaperInfo? _overlay;
     private bool _mostrarSacadaJaponesa;
+    private readonly Stopwatch _tempoDaLanterna = new();
+    private System.Windows.Forms.Timer? _animacaoDaReconexao;
+    private bool _aguardandoQuadroDaReconexao;
     private Bitmap? _overlayImage;
     private Size _overlayScreenSize;
     private Control? _videoSurface;
@@ -57,6 +62,7 @@ internal sealed class WallpaperForm : Form
                 return;
 
             _isCovered = value;
+            AtualizarMovimentoDaLanterna();
             if (!value)
                 Invalidate();
         }
@@ -180,6 +186,7 @@ internal sealed class WallpaperForm : Form
         _overlayImage = null;
         _overlay = info;
         _mostrarSacadaJaponesa = mostrarSacadaJaponesa;
+        AtualizarMovimentoDaLanterna();
         Invalidate();
         return true;
     }
@@ -188,8 +195,17 @@ internal sealed class WallpaperForm : Form
     {
         if (_paused == paused) return;
         _paused = paused;
+        _aguardandoQuadroDaReconexao = !paused;
+        AtualizarMovimentoDaLanterna();
         if (paused) ShowVideoSurface(false);
         Invalidate();
+    }
+
+    internal void ConfirmarPrimeiroQuadro()
+    {
+        if (!_aguardandoQuadroDaReconexao) return;
+        _aguardandoQuadroDaReconexao = false;
+        _animacaoDaReconexao?.Stop();
     }
 
     public void ShowWallpaper()
@@ -244,6 +260,48 @@ internal sealed class WallpaperForm : Form
         if (GetOverlayImage() is { } overlay)
             graphics.DrawImageUnscaled(overlay, (ClientSize.Width - overlay.Width) / 2,
                 (ClientSize.Height - overlay.Height) / 2);
+
+        if (_mostrarSacadaJaponesa)
+        {
+            var estado = graphics.Save();
+            var escala = SacadaDoFuji.EscalaNaTela(ClientSize);
+            var apoio = SacadaDoFuji.ApoioDaLanterna;
+            var recorte = SacadaDoFuji.ApoioNoRecorte;
+            graphics.InterpolationMode = InterpolationMode.Bilinear;
+            graphics.ScaleTransform(escala.Width, escala.Height);
+            graphics.TranslateTransform(apoio.X, apoio.Y);
+            graphics.RotateTransform(AnguloDaLanterna);
+            graphics.DrawImage(SacadaDoFuji.Lanterna, -recorte.X, -recorte.Y,
+                SacadaDoFuji.Lanterna.Width, SacadaDoFuji.Lanterna.Height);
+            graphics.Restore(estado);
+        }
+    }
+
+    internal bool MostrarSacadaJaponesa => _mostrarSacadaJaponesa;
+    internal float AnguloDaLanterna => 2f * (float)Math.Sin(2 * Math.PI * _tempoDaLanterna.Elapsed.TotalSeconds / 6.5);
+
+    private void AtualizarMovimentoDaLanterna()
+    {
+        if (!_mostrarSacadaJaponesa)
+            _tempoDaLanterna.Reset();
+        else if (_paused || IsCovered)
+            _tempoDaLanterna.Stop();
+        else
+            _tempoDaLanterna.Start();
+
+        if (_tempoDaLanterna.IsRunning && _aguardandoQuadroDaReconexao)
+        {
+            if (_animacaoDaReconexao is null)
+            {
+                _animacaoDaReconexao = new System.Windows.Forms.Timer { Interval = 33 };
+                _animacaoDaReconexao.Tick += (_, _) => Invalidate();
+            }
+            _animacaoDaReconexao.Start();
+        }
+        else
+        {
+            _animacaoDaReconexao?.Stop();
+        }
     }
 
     private void DrawPlaybackStatus(Graphics graphics)
@@ -291,6 +349,7 @@ internal sealed class WallpaperForm : Form
     {
         if (disposing)
         {
+            _animacaoDaReconexao?.Dispose();
             _overlayImage?.Dispose();
         }
         base.Dispose(disposing);
