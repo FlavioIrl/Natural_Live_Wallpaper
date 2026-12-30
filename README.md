@@ -8,8 +8,8 @@ Foi com essa ideia que comecei a desenvolver o Natural Life Wallpaper. O app tra
 
 ## Opções de download
 
-- [Baixar 1.4.3 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.3/NaturalLifeWallpaper-1.4.3-win11-x64.exe)
-- [Baixar 1.4.3 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.3/NaturalLifeWallpaper-1.4.3-win10-x64.exe)
+- [Baixar 1.4.4 para Windows 11 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.4/NaturalLifeWallpaper-1.4.4-win11-x64.exe)
+- [Baixar 1.4.4 para Windows 10 22H2 x64](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases/download/v1.4.4/NaturalLifeWallpaper-1.4.4-win10-x64.exe)
 
 Antes de atualizar, saia do app pela bandeja. [Veja as notas das versões](https://github.com/FlavioIrl/Natural_Live_Wallpaper/releases).
 
